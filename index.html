@@ -8,7 +8,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 @media(max-width:540px){.brand{font-size:14px;gap:3px}.brand svg{width:19px}header button{font-size:12px;padding:0 6px}.primary svg{display:none}.action{gap:4px}}#shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px}#shapes button{display:grid;place-items:center;color:#66747e;border-color:#e2e7e9;padding:0;height:39px}#shapes button[aria-pressed=true]{background:#e9f6ef;color:#146647;border-color:#298365;box-shadow:inset 0 0 0 1px #298365}#shapeName{font-size:13px;font-weight:600;color:#176247;margin:9px 0 4px}#radius{width:62px;height:30px}#units{width:58px;height:30px;padding:0 5px;margin:0}#slider{width:100%;margin-top:10px}#cornerBox{margin:10px 0}#corners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#corners label{display:grid;gap:4px;font-size:12px}#corners input{height:30px;width:100%}#controls select:disabled{opacity:.56}.shapeBox{font-size:13px}#controls{scrollbar-width:thin}#qa{width:850px;max-width:94vw;max-height:88vh;overflow:auto;padding:22px}#qaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:14px 0}#qaGrid div{cursor:pointer;border-radius:8px;padding:8px;background:#eff7f2;color:#166340;font-size:12px}#qaGrid [aria-pressed="true"]{outline:2px solid #166340}#qaGrid .warn{background:#fff4e0;color:#854809}#qaGrid b{font-size:16px;margin-right:4px}#qaGrid small{display:block;font-size:11px}#qa table{width:100%;border-collapse:collapse;font-size:13px}#qa td,#qa th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}#qa th{position:sticky;top:0;background:white}#qa td:first-child{font-weight:600;width:22%}#qa form{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:10px;background:white;padding:12px 0}#opt9{display:grid;gap:6px;margin:10px 0}#audit9{width:100%;margin-top:8px;color:#155f44;background:#edf6f0}
 .design11>label:not(.opt,.row),.design11 details>label:not(.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}.design11 input[type=color]{width:55px;height:28px;background:none;padding:0;border:0;cursor:pointer}.design11 .row{margin-top:8px}.design11>.row:first-child{margin-top:0}.design11 details{font-size:14px;margin-top:12px}.swatch11{display:flex;gap:7px;margin:10px 0 14px}.swatch11 button{width:25px;height:25px;border-radius:50%;border:1px solid #bbc8ca;padding:0}.swatch11 button:hover{outline:2px solid #157051;outline-offset:1px}.hint11{font-size:12px;background:#eef6f2;color:#175438;padding:9px 11px;border-radius:8px;margin-top:10px;line-height:1.5}.insets11{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0;font-size:12px}.insets11 input[type=number]{display:block;width:100%;margin-top:4px}#contrast11{width:100%;margin-top:10px;font-size:13px}.design11 select{width:100%}#dimensions11 input{width:38%}
 </style>
-<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>16.0</small></div><div class="action"><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>17.0</small></div><div class="action"><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
 <main><aside id="controls">
 <section id="sets14">
 <style>
@@ -89,7 +89,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 <label class="opt"><input id="lines" type="checkbox" checked>Разделительные линии</label>
 <label class="opt"><input id="counts" type="checkbox" checked>Количество флагов</label>
 </section>
-<section id="glassPanel"><div class="row"><h2>Стекло</h2><label><input id="glassOn" type="checkbox">Включить</label></div><label>Форма <select id="glassForm"><option value="icon">Иконка iOS</option><option value="keep">Сохранить форму</option></select></label><label>Интенсивность <output>70</output><input aria-label="Интенсивность" type="range" id="glassPower" min="0" max="100" value="70" oninput="this.previousElementSibling.value=this.value"></label><details><summary>Настройки стекла</summary><label>Ширина кромки <output>50</output><input aria-label="Ширина кромки" type="range" id="glassRim" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label><label>Яркость блика <output>78</output><input aria-label="Яркость блика" type="range" id="glassLight" min="0" max="100" value="78" oninput="this.previousElementSibling.value=this.value"></label><label>Направление света, ° <output>235</output><input aria-label="Направление света, °" type="range" id="glassAngle" min="0" max="360" value="235" oninput="this.previousElementSibling.value=this.value"></label><label>Преломление <output>50</output><input aria-label="Преломление" type="range" id="glassBend" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label><label>Скругление иконки, % <output>24</output><input aria-label="Скругление иконки, %" type="range" id="glassRadius" min="0" max="50" value="24" oninput="this.previousElementSibling.value=this.value"></label></details></section><section><div class="row"><h2>Подписи</h2><label><input type="checkbox" id="labels" checked>Показывать</label></div>
+<section id="drawPanel"><h2>Карандаш и неон</h2><label>Эффект <select id="drawMode"><option value="off">Выключен</option><option value="pencil">Карандаш</option><option value="neon">Неон</option></select></label><div id="drawSettings"><label>Интенсивность эффекта <output>85</output><input id="drawPower" aria-label="Интенсивность эффекта" type="range" min="0" max="100" value="85" oninput="this.previousElementSibling.value=this.value"></label><div id="drawPencil"><label>Плотность штрихов <output>55</output><input id="drawDensity" aria-label="Плотность штрихов" type="range" min="0" max="100" value="55" oninput="this.previousElementSibling.value=this.value"></label><label>Наклон штрихов, ° <output>145</output><input id="drawAngle" aria-label="Наклон штрихов, °" type="range" min="0" max="180" value="145" oninput="this.previousElementSibling.value=this.value"></label><label>Сохранение цвета <output>22</output><input id="drawColour" aria-label="Сохранение цвета" type="range" min="0" max="100" value="22" oninput="this.previousElementSibling.value=this.value"></label></div><div id="drawNeon"><label>Цвет свечения <input type="color" id="drawTint" value="#24dfff"></label><label>Толщина контура <output>45</output><input id="drawWidth" aria-label="Толщина контура" type="range" min="0" max="100" value="45" oninput="this.previousElementSibling.value=this.value"></label><label>Радиус свечения <output>50</output><input id="drawHalo" aria-label="Радиус свечения" type="range" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label></div></div></section><section id="glassPanel"><div class="row"><h2>Стекло</h2><label><input id="glassOn" type="checkbox">Включить</label></div><label>Форма <select id="glassForm"><option value="icon">Иконка iOS</option><option value="keep">Сохранить форму</option></select></label><label>Интенсивность <output>70</output><input aria-label="Интенсивность" type="range" id="glassPower" min="0" max="100" value="70" oninput="this.previousElementSibling.value=this.value"></label><details><summary>Настройки стекла</summary><label>Ширина кромки <output>50</output><input aria-label="Ширина кромки" type="range" id="glassRim" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label><label>Яркость блика <output>78</output><input aria-label="Яркость блика" type="range" id="glassLight" min="0" max="100" value="78" oninput="this.previousElementSibling.value=this.value"></label><label>Направление света, ° <output>235</output><input aria-label="Направление света, °" type="range" id="glassAngle" min="0" max="360" value="235" oninput="this.previousElementSibling.value=this.value"></label><label>Преломление <output>50</output><input aria-label="Преломление" type="range" id="glassBend" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label><label>Скругление иконки, % <output>24</output><input aria-label="Скругление иконки, %" type="range" id="glassRadius" min="0" max="50" value="24" oninput="this.previousElementSibling.value=this.value"></label></details></section><section><div class="row"><h2>Подписи</h2><label><input type="checkbox" id="labels" checked>Показывать</label></div>
 <select id="variant" aria-label="Вариант подписи">
 <option value="A">A · Название</option>
 <option value="B">B · Код страны</option>
@@ -1111,7 +1111,7 @@ let currentFx={type:'off'},paintNumber=0,renderDone=Promise.resolve(true);
 function positioned(str,x,y){return str.replace('<g ','<g transform="translate('+x+' '+y+')" ')}
 function paintFlags(style){
  const maskId=$('mask135').value,settings=maskId?brushOpts():null;
- const generation=++paintNumber,active=!!maskId||look.active||currentFx.type!=='off',state=JSON.stringify([glass,geometry,currentFx,look,board.font,board.size,ink,maskId,settings]);
+ const generation=++paintNumber,active=!!maskId||look.active||currentFx.type!=='off',state=JSON.stringify([drawing,glass,geometry,currentFx,look,board.font,board.size,ink,maskId,settings]);
  const frag=document.createDocumentFragment(),pending=[];
  const status=$('paintStatus');
  for(const el of items){
@@ -1146,7 +1146,7 @@ function paintFlags(style){
     const url=URL.createObjectURL(blob(svg(w,box,glassFlag(el,ready))));
     const prev=urls.get(key);if(prev)URL.revokeObjectURL(prev.url);
     urls.set(key,{id,url,ready,brush:el.brush,beforeBrush:el.beforeBrush});el.ready=ready;im.src=url;im.style.visibility='';
-    if((active||glass.power)&&performance.now()-tick>40&&j+1<pending.length){
+    if((active||glass.power||drawing.power)&&performance.now()-tick>40&&j+1<pending.length){
      status.textContent='Отрисовка '+(j+1)+' / '+pending.length;
      await new Promise(r=>setTimeout(r,0));tick=performance.now()
     }
@@ -1695,7 +1695,7 @@ $('estimate135').onclick=async()=>{
  finally{lock.forEach(n=>n.inert=false);estimateBusy135=false}
 };
 
-const inputs=[...document.querySelectorAll('input,select')].filter(n=>n.type!=='file'&&!n.closest('#batch12,#stock13,#collect14,#sets14 select')),glassInputs=inputs.filter(n=>n.closest("#glassPanel"));inputs.splice(0,inputs.length,...inputs.filter(n=>!glassInputs.includes(n)),...glassInputs);const defaults=inputs.map(i=>i.type==='checkbox'?i.checked:i.value);
+const inputs=[...document.querySelectorAll('input,select')].filter(n=>n.type!=='file'&&!n.closest('#batch12,#stock13,#collect14,#sets14 select')),glassInputs=inputs.filter(n=>n.closest("#glassPanel"));inputs.splice(0,inputs.length,...inputs.filter(n=>!glassInputs.includes(n)),...glassInputs);const drawInputs=inputs.filter(n=>n.closest("#drawPanel"));inputs.splice(0,inputs.length,...inputs.filter(n=>!drawInputs.includes(n)),...drawInputs);const defaults=inputs.map(i=>i.type==='checkbox'?i.checked:i.value);
 function restore(arr){inputs.forEach((i,j)=>{if(arr[j]===undefined)return;if(i.type==='checkbox')i.checked=arr[j];else i.value=arr[j];if((!i.value&&i.id!=='mask135')||(!i.validity.valid&&!cornerIds.concat('radius').includes(i.id)))i.value=defaults[j]})}
 try{restore(JSON.parse(localStorage.getItem('fs140')||'[]'));limits();$('slider').value=$('radius').value}catch{}
 const num=id=>Math.min(+$(id).max,Math.max(+$(id).min,Math.round(+$(id).value)));
@@ -1760,7 +1760,38 @@ function caption(code,runs){
  return '<g id="label_'+code+'">'+runs.map(([i,x,y,s])=>'<path fill="'+ink[i]+'" transform="translate('+x+' '+y+') scale('+s+')" d="'+letters[code][i][1]+'"/>').join('')+'</g>';
 }
 
-let glass;
+function readDrawing(){
+ const mode=$('drawMode').value,number=id=>Number($(id).value);
+ return {mode,power:mode==='off'?0:number('drawPower')/100,density:number('drawDensity')/100,
+  angle:number('drawAngle'),colour:number('drawColour')/100,width:number('drawWidth')/100,
+  halo:number('drawHalo')/100,tint:$('drawTint').value};
+}
+function drawingLayer(art,id,w,h,o){
+ if(!o.power)return art;
+ const pre='drawing_'+id+'_',size=Math.min(w,h),url=k=>'url(#'+pre+k+')';
+ const filter=(k,body)=>'<filter id="'+pre+k+'" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="'+w+'" height="'+h+'" color-interpolation-filters="sRGB">'+body+'</filter>';
+ const use=(attrs='')=>'<use xlink:href="#'+pre+'original" '+attrs+'/>';
+ const rect=(fill)=>'<rect width="'+w+'" height="'+h+'" fill="'+fill+'"/>';
+ const defs='<g id="'+pre+'original">'+art+'</g>';
+ let effects,styled;
+ if(o.mode==='pencil'){
+  const spacing=size*(.018+.063*(1-o.density)),stroke=spacing*.21;
+  effects=filter('paper','<feColorMatrix type="saturate" values="'+o.colour+'"/><feComponentTransfer>'+['R','G','B'].map(c=>'<feFunc'+c+' type="linear" slope=".76" intercept=".21"/>').join('')+'</feComponentTransfer>')+
+   filter('graphite','<feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -.28 -.55 -.17 0 .96"/><feComposite in2="SourceAlpha" operator="in"/>')+
+   '<mask id="'+pre+'tones" maskUnits="userSpaceOnUse" x="0" y="0" width="'+w+'" height="'+h+'">'+use('filter="'+url('graphite')+'"')+'</mask>'+
+   '<pattern id="'+pre+'hatch" patternUnits="userSpaceOnUse" width="'+spacing+'" height="'+spacing+'" patternTransform="rotate('+o.angle+')"><path d="M0 0 Q'+spacing/2+' '+stroke*.5+' '+spacing+' 0 M0 '+spacing+' Q'+spacing/2+' '+(spacing+stroke*.5)+' '+spacing+' '+spacing+'" fill="none" stroke="#332e2c" stroke-width="'+stroke+'"/></pattern>';
+  styled=use('filter="'+url('paper')+'"')+'<g mask="'+url('tones')+'">'+rect(url('hatch'))+'</g>';
+ }else{
+  const edge=size*(.0025+.013*o.width),blur=size*(.004+.045*o.halo);
+  const bands=['1 0 0 0','0 1 0 0','0 0 1 0','0 0 0 1'];
+  const edges=bands.map((channel,i)=>'<feColorMatrix in="SourceGraphic" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  '+channel+' 0" result="band"/><feMorphology in="band" operator="dilate" radius="'+edge+'" result="high"/><feMorphology in="band" operator="erode" radius="'+edge+'" result="low"/><feComposite in="high" in2="low" operator="arithmetic" k2="1" k3="-1" result="e'+i+'"/>').join('');
+  effects=filter('light',edges+'<feMerge result="edge"><feMergeNode in="e0"/><feMergeNode in="e1"/><feMergeNode in="e2"/><feMergeNode in="e3"/></feMerge><feFlood flood-color="'+o.tint+'"/><feComposite in2="edge" operator="in" result="tube"/><feGaussianBlur stdDeviation="'+blur+'" result="halo"/><feComponentTransfer><feFuncA type="linear" slope="'+(2+4*o.halo)+'"/></feComponentTransfer><feComposite in2="SourceAlpha" operator="in" result="glow"/><feColorMatrix in="SourceGraphic" type="matrix" values=".26 0 0 0 .025  0 .26 0 0 .029  0 0 .26 0 .045  0 0 0 1 0" result="base"/><feComponentTransfer in="tube"><feFuncR type="linear" slope=".55" intercept=".45"/><feFuncG type="linear" slope=".55" intercept=".45"/><feFuncB type="linear" slope=".55" intercept=".45"/></feComponentTransfer><feComposite in2="SourceAlpha" operator="in" result="core"/><feMerge><feMergeNode in="base"/><feMergeNode in="glow"/><feMergeNode in="core"/></feMerge>');
+  styled=use('filter="'+url('light')+'"');
+ }
+ return '<defs>'+defs+effects+'</defs>'+(o.power<1?use():'')+'<g opacity="'+o.power+'">'+styled+'</g>';
+}
+
+let glass,drawing;
 function glassSettings(){
  const value=id=>Number(document.getElementById(id).value);
  const enabled=document.getElementById('glassOn').checked;
@@ -1792,7 +1823,7 @@ function glassLayer(art,id,w,h,contour,settings,alpha=false,artRatio=w/h){
  return '<defs>'+defs+'</defs>'+tag('g','clip-path="'+ref('clip')+'"'+(alpha&&!icon?' mask="'+ref('alpha')+'"':''),(icon?shape.replace('/>',' fill="#d8e3ed"/>'):'')+tag('g','id="'+prefix+'art"',art)+refract+paint);
 }
 function glassFlag(el,source){
- if(!glass.power)return source;
+ if(!glass.power&&!drawing.power)return source;
  const root=new DOMParser().parseFromString(svg(el.w,el.h,source),'image/svg+xml').documentElement.firstElementChild;
  const label=Array.from(root.children).find(n=>n.id==='label_'+el.f[0]);
  if(label)label.remove();
@@ -1803,8 +1834,8 @@ function glassFlag(el,source){
  if(!path&&el.mode==='contain'){w=Math.min(w,h*el.f[8]);h=w/el.f[8]}
  const shape=path?'<path fill-rule="evenodd" clip-rule="evenodd" d="'+path+'"/>':'<rect x="'+(el.w-w)/2+'" y="'+(el.h-h)/2+'" width="'+w+'" height="'+h+'"/>';
  const inset=Math.min(.91,1-.59*glass.radius);
- const art=glass.icon?'<g transform="translate('+el.w/2+' '+el.h/2+') scale('+inset+') translate('+(-el.w/2)+' '+(-el.h/2)+')">'+original+'</g>':original;
- return '<g id="flag_'+el.f[0]+'">'+glassLayer(art,el.f[0],el.w,el.h,shape,glass,!glass.icon&&(look.active||currentFx.type!=='off'||el.mode==='smart'),el.f[8])+(label?serialize(label):'')+'</g>';
+ const art=glass.power&&glass.icon?'<g transform="translate('+el.w/2+' '+el.h/2+') scale('+inset+') translate('+(-el.w/2)+' '+(-el.h/2)+')">'+original+'</g>':original;
+ return '<g id="flag_'+el.f[0]+'">'+drawingLayer(glassLayer(art,el.f[0],el.w,el.h,shape,glass,!glass.icon&&(look.active||currentFx.type!=='off'||el.mode==='smart'),el.f[8]),el.f[0],el.w,el.h,drawing)+(label?serialize(label):'')+'</g>';
 }
 
 function group({f,x,y,w,h,mode,runs=[]}){
@@ -1839,7 +1870,7 @@ function decorations(ops){
  '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+palette[c]+'"/>').join('');
 }
 function assembled(cleanMap){
- return wrap11(decorations(decor)+sections.map(s=>'<g id="Region_'+en[s.id].replaceAll('-','_')+'">'+decorations(s.ops)+s.flags.map(el=>glass.power?positioned(glassFlag(el,cleanMap?cleanMap.get(el.f[0]):el.ready),el.x,el.y):cleanMap?positioned(cleanMap.get(el.f[0]),el.x,el.y):!brushActive()&&!look.active&&currentFx.type==='off'?group(el):positioned(el.ready,el.x,el.y)).join('\n')+'</g>').join('\n'))
+ return wrap11(decorations(decor)+sections.map(s=>'<g id="Region_'+en[s.id].replaceAll('-','_')+'">'+decorations(s.ops)+s.flags.map(el=>(glass.power||drawing.power)?positioned(glassFlag(el,cleanMap?cleanMap.get(el.f[0]):el.ready),el.x,el.y):cleanMap?positioned(cleanMap.get(el.f[0]),el.x,el.y):!brushActive()&&!look.active&&currentFx.type==='off'?group(el):positioned(el.ready,el.x,el.y)).join('\n')+'</g>').join('\n'))
 }
 function packageSheet(){
  const paths=[],refs=new Map();
@@ -1934,7 +1965,8 @@ function chooseLayout(){
 }
 function render(){
  $('report').textContent='';$('opt9').hidden=!$('clean').checked;$('opt9').style.display=$('clean').checked?'grid':'none';$('audit9').textContent='Проверить вектор';
- glass=glassSettings();for(const n of glassInputs)if(n.type==='range')n.previousElementSibling.value=n.value;
+ drawing=readDrawing();$('drawSettings').hidden=drawing.mode==='off';$('drawPencil').hidden=drawing.mode!=='pencil';$('drawNeon').hidden=drawing.mode!=='neon';
+ glass=glassSettings();for(const n of [...glassInputs,...drawInputs])if(n.type==='range')n.previousElementSibling.value=n.value;
  brushOpts();$('cost135').textContent='';
  board=settings11();look=readLook();currentFx=readEffect();$('ampRead').textContent=strength.value+'%';
  ++paintNumber;$('paintStatus').textContent='';
@@ -1957,6 +1989,7 @@ function render(){
  const title=set14.value==='classic'?(isWorld?'Весь мир':ids.length===1?names[ids[0]]:'Подборка'):set14.selectedOptions[0].textContent.split(' · ')[0];
  $('title').textContent=title;$('count').textContent='Флагов: '+list.length+'   ·   Рядов: '+rows;
  filename=prefix14()+(isWorld?'World':ids.map(i=>en[i]).join('-'))+'-'+geometry.id+'-'+(orig?'original':(geometry.fixed?'fixed':pair.join('x'))+'-'+mode)+'-'+cols+'col-L'+$('layout').value+(style?'-'+style:'')+(currentFx.type==='off'?'':'-'+currentFx.type+'-'+currentFx.power+(currentFx.reverse?'-rev':''))+'.svg';
+ if(drawing.power)filename=filename.slice(0,-4)+"-"+drawing.mode+".svg";
  if(glass.power)filename=filename.slice(0,-4)+"-glass-"+(glass.icon?"icon":"shape")+".svg";
  if(brushActive())filename=filename.slice(0,-4)+'-'+fileStem13(get135($('mask135').value).name).slice(0,36)+'.svg';
  if(look.active)filename=filename.slice(0,-4)+look.suffix+'.svg';
@@ -2762,13 +2795,13 @@ new ResizeObserver(resize).observe($('stage'));menus14();init14().then(()=>{rend
    const file=new Blob([await response.arrayBuffer()],{type:'image/svg+xml'});
    const doc=new DOMParser().parseFromString(await file.text(),'image/svg+xml');if(doc.documentElement.localName!=='svg'||doc.querySelector('parsererror'))throw Error('Некорректный SVG · '+row.name);
    const path='SVG/'+row.id+'-'+row.name.replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,80)+'.svg';
-   const settings=glassSettings();let styled=file;
-   if(settings.power){
+   const settings=glassSettings(),drawing=readDrawing(),icon=settings.power&&settings.icon;let styled=file;
+   if(settings.power||drawing.power){
     const root=doc.documentElement,v=(root.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number);
     const ratio=v.length===4&&v[2]>0&&v[3]>0?v[2]/v[3]:(parseFloat(root.getAttribute('width'))/parseFloat(root.getAttribute('height'))||1);
-    const w=settings.icon?128:128*ratio,h=128,scale=settings.icon?Math.min(.91,1-.59*settings.radius):1;
+    const w=icon?128:128*ratio,h=128,scale=icon?Math.min(.91,1-.59*settings.radius):1;
     const image='<image x="'+w*(1-scale)/2+'" y="'+h*(1-scale)/2+'" width="'+w*scale+'" height="'+h*scale+'" xlink:href="'+await dataUrl(file)+'"/>';
-    styled=new Blob([svg(w,h,glassLayer(image,'wm'+row.id,w,h,'<rect width="'+w+'" height="'+h+'"/>',settings,true,ratio))],{type:'image/svg+xml'});
+    styled=new Blob([svg(w,h,drawingLayer(glassLayer(image,'wm'+row.id,w,h,'<rect width="'+w+'" height="'+h+'"/>',settings,true,ratio),'wm'+row.id,w,h,drawing))],{type:'image/svg+xml'});
    }
    await zip.add(path,styled);manifest.push({...row,path});
    const x=(index-1)%columns*180,y=Math.floor((index-1)/columns)*176;
