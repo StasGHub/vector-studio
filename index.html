@@ -8,7 +8,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 @media(max-width:540px){.brand{font-size:14px;gap:3px}.brand svg{width:19px}header button{font-size:12px;padding:0 6px}.primary svg{display:none}.action{gap:4px}}#shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px}#shapes button{display:grid;place-items:center;color:#66747e;border-color:#e2e7e9;padding:0;height:39px}#shapes button[aria-pressed=true]{background:#e9f6ef;color:#146647;border-color:#298365;box-shadow:inset 0 0 0 1px #298365}#shapeName{font-size:13px;font-weight:600;color:#176247;margin:9px 0 4px}#radius{width:62px;height:30px}#units{width:58px;height:30px;padding:0 5px;margin:0}#slider{width:100%;margin-top:10px}#cornerBox{margin:10px 0}#corners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#corners label{display:grid;gap:4px;font-size:12px}#corners input{height:30px;width:100%}#controls select:disabled{opacity:.56}.shapeBox{font-size:13px}#controls{scrollbar-width:thin}#qa{width:850px;max-width:94vw;max-height:88vh;overflow:auto;padding:22px}#qaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:14px 0}#qaGrid div{cursor:pointer;border-radius:8px;padding:8px;background:#eff7f2;color:#166340;font-size:12px}#qaGrid [aria-pressed="true"]{outline:2px solid #166340}#qaGrid .warn{background:#fff4e0;color:#854809}#qaGrid b{font-size:16px;margin-right:4px}#qaGrid small{display:block;font-size:11px}#qa table{width:100%;border-collapse:collapse;font-size:13px}#qa td,#qa th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}#qa th{position:sticky;top:0;background:white}#qa td:first-child{font-weight:600;width:22%}#qa form{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:10px;background:white;padding:12px 0}#opt9{display:grid;gap:6px;margin:10px 0}#audit9{width:100%;margin-top:8px;color:#155f44;background:#edf6f0}
 .design11>label:not(.opt,.row),.design11 details>label:not(.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}.design11 input[type=color]{width:55px;height:28px;background:none;padding:0;border:0;cursor:pointer}.design11 .row{margin-top:8px}.design11>.row:first-child{margin-top:0}.design11 details{font-size:14px;margin-top:12px}.swatch11{display:flex;gap:7px;margin:10px 0 14px}.swatch11 button{width:25px;height:25px;border-radius:50%;border:1px solid #bbc8ca;padding:0}.swatch11 button:hover{outline:2px solid #157051;outline-offset:1px}.hint11{font-size:12px;background:#eef6f2;color:#175438;padding:9px 11px;border-radius:8px;margin-top:10px;line-height:1.5}.insets11{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0;font-size:12px}.insets11 input[type=number]{display:block;width:100%;margin-top:4px}#contrast11{width:100%;margin-top:10px;font-size:13px}.design11 select{width:100%}#dimensions11 input{width:38%}
 </style>
-<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>17.0</small></div><div class="action"><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>18.0</small></div><div class="action"><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
 <main><aside id="controls">
 <section id="sets14">
 <style>
@@ -247,7 +247,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 <label id="qrow13" class="row"><span style="white-space:nowrap">Качество JPG</span><input type="range" min="70" max="100" value="98" id="q13"><b id="qval13"></b></label>
 <label id="matteRow13" class="row">Фон JPG при прозрачности<input id="matte13" type="color" value="#ffffff"></label>
 <label id="alphaRow13"><input type="checkbox" id="alpha13" checked> PNG без фона артборда</label>
-<label id="directRow13"><input type="checkbox" id="direct13"> Запустить Illustrator автоматически</label>
+<label id="compactRow13"><input type="checkbox" id="compact13"> Компактный EPS 10 · цель 40 МБ</label><small id="compactHint13">Исходный артборд для всего комплекта. Вес EPS измеряется в Illustrator после записи.</small><label id="directRow13"><input type="checkbox" id="direct13"> Запустить Illustrator автоматически</label>
 </div>
 <div class="preview13"><img id="proof13" alt="Вид листа при экспорте"><div id="metrics13"></div><div id="bounds13" class="small13"></div>
 <div id="warn13"></div><div id="explain13" class="small13"></div><div id="epsHint13" class="small13"></div>
@@ -2050,24 +2050,27 @@ $('save').onclick=async()=>{
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  $('notice').textContent='SVG передан в загрузки · '+filename;$('notice').hidden=false;setTimeout(()=>$('notice').hidden=true,3500)
 };
-const engine="#target illustrator\n(function(){\n var doc=null, old=app.userInteractionLevel, src, dest;\n try {\n  /*INPUT*/\n  app.userInteractionLevel=UserInteractionLevel.DONTDISPLAYALERTS;\n  doc=app.open(src, DocumentColorSpace.RGB);\n  if(!doc || !doc.pageItems.length) throw Error(\"Empty document\");\n  if(doc.rasterItems.length || doc.placedItems.length || doc.textFrames.length) throw Error(\"Raster, linked image or live text detected. Inspect SVG.\");\n  if(doc.artboards.length!==1) throw Error(\"Expected a single artboard.\");\n  var art=doc.artboards[0].artboardRect;\n  if(Math.abs(art[2]-art[0]-expectedW)>1 || Math.abs(art[1]-art[3]-expectedH)>1) throw Error(\"Unexpected artboard size. Reduce the sheet size and retry.\");\n  var opt=new EPSSaveOptions();\n  opt.compatibility=Compatibility.ILLUSTRATOR10;\n  opt.embedLinkedFiles=true;\n  opt.includeDocumentThumbnails=true;\n  opt.cmykPostScript=false;\n  opt.saveMultipleArtboards=false;\n  doc.saveAs(dest,opt);\n  if(!dest.exists || dest.length<100) throw Error(\"EPS was not created.\");\n  return \"OK\";\n }catch(e){return \"ERROR: \"+String(e);}\n finally{\n  if(doc)try{doc.close(SaveOptions.DONOTSAVECHANGES);}catch(ignore){}\n  app.userInteractionLevel=old;\n  if(src && src.exists && removeTemp)src.remove();\n }\n})();\n";
+const engine="#target illustrator\n(function(){\n var doc=null, old=app.userInteractionLevel, src, dest;\n try {\n  /*INPUT*/\n  app.userInteractionLevel=UserInteractionLevel.DONTDISPLAYALERTS;\n  doc=app.open(src, DocumentColorSpace.RGB);\n  if(!doc || !doc.pageItems.length) throw Error(\"Empty document\");\n  if(doc.rasterItems.length || doc.placedItems.length || doc.textFrames.length) throw Error(\"Raster, linked image or live text detected. Inspect SVG.\");\n  if(doc.artboards.length!==1) throw Error(\"Expected a single artboard.\");\n  var art=doc.artboards[0].artboardRect;\n  if(Math.abs(art[2]-art[0]-expectedW)>1 || Math.abs(art[1]-art[3]-expectedH)>1) throw Error(\"Unexpected artboard size. Reduce the sheet size and retry.\");\n  var opt=new EPSSaveOptions();\n  opt.compatibility=Compatibility.ILLUSTRATOR10;\n  opt.embedLinkedFiles=true;\n  opt.includeDocumentThumbnails=!compact;\n  if(compact){\n   opt.preview=EPSPreview.None;\n   opt.compatibleGradientPrinting=false;\n   opt.postScript=EPSPostScriptLevelEnum.LEVEL3;\n  }\n  opt.cmykPostScript=false;\n  opt.saveMultipleArtboards=false;\n  doc.saveAs(dest,opt);\n  if(!dest.exists || dest.length<100) throw Error(\"EPS was not created.\");\n  if(!compact)return \"OK\";\n  var written=new File(dest.fsName), bytes=written.length;\n  if(bytes<100)throw Error(\"Cannot measure saved EPS\");\n  var verdict=bytes<=40000000?\"\u0446\u0435\u043b\u044c \u0434\u043e\u0441\u0442\u0438\u0433\u043d\u0443\u0442\u0430\":bytes<=45000000?\"\u0432\u044b\u0448\u0435 \u0446\u0435\u043b\u0438 40 \u041c\u0411, \u0432 \u043f\u0440\u0435\u0434\u0435\u043b\u0430\u0445 45 \u041c\u0411\":\"\u0432\u044b\u0448\u0435 \u043b\u0438\u043c\u0438\u0442\u0430 45 \u041c\u0411\";\n  return \"OK | \"+(bytes/1000000).toFixed(3)+\" \u041c\u0411 (\"+bytes+\" \u0431\u0430\u0439\u0442) | \"+verdict+\" | \"+expectedW+\" \u00d7 \"+expectedH+\" px\";\n }catch(e){return \"ERROR: \"+String(e);}\n finally{\n  if(doc)try{doc.close(SaveOptions.DONOTSAVECHANGES);}catch(ignore){}\n  app.userInteractionLevel=old;\n  if(src && src.exists && removeTemp)src.remove();\n }\n})();\n";
 const live=location.hostname==='127.0.0.1'&&location.protocol==='http:'&&/^\/[\w-]{32}$/.test(location.pathname);
 if(live)setInterval(()=>fetch('/alive',{method:'POST',headers:{'X-Flag-Key':location.pathname.slice(1)}}).catch(()=>{}),45000);
 $('eps').textContent=live?'EPS 10':'EPS 10 · JSX';
 $('eps').title=live?'Сохранить через Illustrator':'Скачать сценарий для Illustrator с текущим макетом';
 function msg(s){$('message').textContent=s;$('dialog').showModal()}
-$('eps').onclick=async()=>{
+$('compactEPS').onclick=()=>saveEPS(true);
+$('eps').onclick=()=>saveEPS(false);
+async function saveEPS(compact){
  let content=await exportSheet();if(!content)return;
  let ew=W,eh=H;
- if(live)content=checked9?.bridge||content;
+ if(live&&!compact)content=checked9?.bridge||content;
  if(Math.max(W,H)>16300){
+  if(compact){msg("Для EPS 10 сторона артборда превышает 16 300 px. Размер сохранён в редакторе. Экспортируй SVG.");return}
   const k=16300/Math.max(W,H);
   ew=Math.min(16300,Math.ceil(W*k));eh=Math.min(16300,Math.ceil(H*k));
   if(!confirm('Лист '+W+' × '+H+' px превышает предел EPS 10. Уменьшить только экспортную копию до '+ew+' × '+eh+' px? Пропорции и макет в редакторе сохранятся.'))return;
   content=vector13(content,{width:ew,height:eh,x:(ew-W*k)/2,y:(eh-H*k)/2,k})
  }
- const stem=filename.slice(0,-4);
- if(live){
+ const stem=filename.slice(0,-4)+(compact?'-compact':'');
+ if(live&&!compact){
   $('eps').disabled=true;$('eps').textContent='Сохраняю…';
   try{
    const r=await fetch('/eps',{method:'POST',headers:{'X-Flag-Key':location.pathname.slice(1),'Content-Type':'application/json'},body:JSON.stringify({vector:content})});
@@ -2082,12 +2085,13 @@ $('eps').onclick=async()=>{
   if(next<content.length&&/[\uD800-\uDBFF]/.test(content[next-1]))next--;
   strings.push(JSON.stringify(encodeURIComponent(content.slice(pos,next))));pos=next
  }
- const init='var expectedW='+ew+',expectedH='+eh+',removeTemp=true;\n'+
+ const init='var compact='+compact+',expectedW='+ew+',expectedH='+eh+',removeTemp=true;\n'+
  'dest=new File(Folder.desktop.fsName+"/'+stem+'.eps").saveDlg("Save EPS 10","*.eps");if(!dest)return "CANCEL";if(!/\\.eps$/i.test(dest.name))dest=new File(dest.fsName+".eps");if(dest.exists&&!confirm("Replace "+dest.fsName+"?"))return "CANCEL";\n'+
  'src=new File(Folder.temp.fsName+"/flagstudio-"+new Date().getTime()+".svg");src.encoding="UTF-8";if(!src.open("w"))throw Error("Cannot create temporary SVG");\n'+
  'var chunks=[\n'+strings.join(',\n')+'];for(var j=0;j<chunks.length;j++)src.write(decodeURIComponent(chunks[j]));src.close();';
  const script=engine.replace('/*INPUT*/',()=>init).replace('(function(){','var flagResult=(function(){')+'\nif(flagResult!=="CANCEL")alert(flagResult==="OK"?"EPS 10 saved":flagResult);';
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([script],{type:'application/octet-stream'}));a.download=stem+'.jsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+ if(compact){msg('Открой скачанный JSX в Illustrator через «Файл → Сценарии → Другой сценарий». После сохранения EPS появится отчёт с фактическим весом и сравнением с целью 40 МБ.');return}
  msg('Скачан сценарий JSX с выбранными флагами. В Illustrator открой «Файл → Сценарии → Другой сценарий…», выбери этот JSX и укажи, куда сохранить EPS. Для автоматического экспорта запусти полную версию через START-WINDOWS.cmd.');
 };
 
@@ -2277,8 +2281,8 @@ async function write12(folder,path,body){
  try{await writer.write(body);await writer.close()}catch(e){try{await writer.abort()}catch{}throw e}
 }
 function script12(entries){
- const convert=engine.replace(/^#target[^\n]*\n/,'').replace('/*INPUT*/',function(){return 'var removeTemp=false,expectedW=job[1],expectedH=job[2];src=new File(root+"/"+job[0]);dest=new File(src.fsName.replace(/\\.svg$/i,".eps"));if(!src.exists)return "Missing SVG";if(dest.exists)return "Skipped existing EPS";if(expectedW>16300||expectedH>16300)return "Artboard too large";'});
- return '#target illustrator\n(function(){var root=File($.fileName).parent.fsName, jobs='+JSON.stringify(entries).replace(/[^\x20-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+',ok=0,notes=[];for(var i=0;i<jobs.length;i++){var job=jobs[i];var result='+convert+'\nif(result==="OK")ok++;else notes.push(job[0]+"  "+result)}alert("EPS 10: "+ok+" / "+jobs.length+"\\n"+notes.slice(0,12).join("\\n"));})();'
+ const convert=engine.replace(/^#target[^\n]*\n/,'').replace('/*INPUT*/',function(){return 'var compact=!!job[3],removeTemp=false,expectedW=job[1],expectedH=job[2];src=new File(root+"/"+job[0]);dest=new File(src.fsName.replace(/\\.svg$/i,".eps"));if(!src.exists)return "Missing SVG";if(dest.exists)return "Skipped existing EPS";if(expectedW>16300||expectedH>16300)return "Artboard too large";'});
+ return '#target illustrator\n(function(){var root=File($.fileName).parent.fsName, jobs='+JSON.stringify(entries).replace(/[^\x20-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))+',ok=0,notes=[];for(var i=0;i<jobs.length;i++){var job=jobs[i];var result='+convert+'\nif(result==="OK"||result.indexOf("OK | ")===0)ok++;if(result!=="OK")notes.push(job[0]+"  "+result)}var extra="";if(notes.length&&' + String(entries.some(job=>job[3])) + '){var report=new File(root+"/EPS10-report-"+new Date().getTime()+".txt");report.encoding="UTF-8";if(report.open("w")){var saved=report.write(notes.join("\\r\\n"));report.close();extra=saved?"\\n"+report.fsName:"\\nReport write failed";}else extra="\\nReport write failed";}alert("EPS 10: "+ok+" / "+jobs.length+"\\n"+notes.slice(0,12).join("\\n")+extra);})();'
 }
 
 const batch12={running:false,stop:false,paused:false,links:[],cache:new Map(),bytes:0};
@@ -2506,15 +2510,16 @@ function refreshMasks12(){
 refreshMasks12();
 
 // Output is rendered from the checked vector at the requested resolution.
-const fields13=['svg','eps','jpg','png','scale','value','trim','pad','q','matte','alpha','direct'];
-const defaults13={svg:true,eps:true,jpg:true,png:true,scale:'mp',value:20,trim:false,pad:2,q:98,matte:'#ffffff',alpha:true,direct:live};
-const presets13={universal:{},adobe:{value:24,jpg:false,png:false},shutter:{value:16,trim:true,png:false,svg:false,q:100},jpeg:{svg:false,eps:false,png:false,q:100},png:{svg:false,eps:false,jpg:false,trim:true},editor:{scale:'original'}};
+const fields13=['svg','eps','jpg','png','scale','value','trim','pad','q','matte','alpha','direct','compact'];
+const defaults13={svg:true,eps:true,jpg:true,png:true,scale:'mp',value:20,trim:false,pad:2,q:98,matte:'#ffffff',alpha:true,direct:live,compact:false};
+const presets13={universal:{},adobe:{compact:true,value:24,jpg:false,png:false},shutter:{value:16,trim:true,png:false,svg:false,q:100},jpeg:{svg:false,eps:false,png:false,q:100},png:{svg:false,eps:false,jpg:false,trim:true},editor:{scale:'original'}};
 let fromBatch13=false,busy13=false,proofUrl13='',lastDownload13='',prepared13=null;
 function read13(){
  const o={profile:$('profile13').value};
  for(let k of fields13){
   const f=$(k+'13');o[k]=f.type==='checkbox'?f.checked:['number','range'].includes(f.type)?num(f.id):f.value
  }
+ if(o.compact&&o.eps){o.scale='original';o.trim=false;o.direct=false}
  o.direct=live&&o.direct;
  return o
 }
@@ -2534,6 +2539,7 @@ function set13(name,options){
 }
 function formats13(o){return ['svg','eps','jpg','png'].filter(k=>o[k])}
 function measure13(o,box){
+ if(o.eps&&o.compact)o={...o,scale:'original',trim:false};
  const [l,t,r,b]=box||[0,0,W,H],bw=Math.max(.01,r-l),bh=Math.max(.01,b-t);
  const pad=o.trim?Math.min(bw,bh)*o.pad/100:0;
  const w=o.trim?bw+2*pad:W,h=o.trim?bh+2*pad:H;
@@ -2594,7 +2600,7 @@ async function prepare13(content,o,stem,signal){
   if(o.profile==='shutter'&&((ext==='eps'&&mb>100)||(ext==='jpg'&&mb>50)))notes.push(ext.toUpperCase()+' превышает лимит размера файла.')
  };
  if(o.eps){
-  if(o.direct&&!bridgeFailed13){
+  if(o.direct&&!o.compact&&!bridgeFailed13){
    signal('Конвертация EPS 10 в Illustrator…');
    try{add('eps',await convert13(checked9.bridge?vector13(checked9.bridge,m):vector))}
    catch(e){bridgeFailed13=true;notes.push('Illustrator · '+e.message);jsx=true}
@@ -2606,7 +2612,7 @@ async function prepare13(content,o,stem,signal){
   signal('Подготовка '+ext.toUpperCase()+' · '+m.width+' × '+m.height);
   add(ext,await raster13(ext==='png'&&o.alpha&&board.bg?vector13(content,m,true):vector,m,ext,o))
  }
- return {m,vector,files,notes,jsx,job:[stem+'.svg',m.width,m.height]}
+ return {m,vector,files,notes,jsx,job:[stem+'.svg',m.width,m.height,!!o.compact]}
 }
 function fileStem13(s){
  let name=s.trim().replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').replace(/\.(eps|svg|png|jpe?g|zip)$/i,'').replace(/^[. ]+|[. ]+$/g,'').slice(0,120);
@@ -2618,7 +2624,11 @@ function update13(){
  const o=read13(),m=measure13(o,prepared13?checked9?.bounds13:null);
  $('padrow13').hidden=!o.trim;$('alphaRow13').hidden=!o.png;
  $('qrow13').hidden=$('matteRow13').hidden=!o.jpg;$('qval13').textContent=o.q+'%';
- $('directRow13').hidden=!o.eps||!live;$('nameRow13').hidden=fromBatch13;
+ const locked=o.eps&&o.compact;
+ if(locked){$('scale13').value='original';$('trim13').checked=false;limits13()}
+ $('compactRow13').hidden=!o.eps;$('compactHint13').hidden=!locked;
+ for(const key of ['scale','value','trim'])$(key+'13').disabled=locked;
+ $('directRow13').hidden=!o.eps||!live||locked;$('nameRow13').hidden=fromBatch13;
  $('epsHint13').textContent=!o.eps?'':o.direct?'Для EPS 10 потребуется Illustrator. Если конвертация недоступна, комплект получит SVG и сценарий JSX.':'EPS 10 создаётся в Illustrator. Распакуй ZIP и запусти Convert-EPS10.jsx рядом с SVG.';
  $('metrics13').textContent=m.width+' × '+m.height+' px · '+m.mp.toFixed(2)+' Мп';
  $('bounds13').textContent=fromBatch13?'Оценка для текущего листа. Каждый лист пересчитывается отдельно.':prepared13?'Границы рисунка ≈ '+m.bounds.toFixed(2)+' Мп.':'Определяю границы рисунка…';
