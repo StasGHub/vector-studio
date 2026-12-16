@@ -1,0 +1,28 @@
+name: Import Vector Studio 16
+on:
+  push:
+    branches: [import-vector-studio-16]
+    paths: ['import/part058']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Verify and install the original standalone app
+        shell: bash
+        run: |
+          set -euo pipefail
+          for part in $(seq -w 000 058); do
+            git show "$GITHUB_SHA:import/part$part"
+          done | gzip -dc > "$RUNNER_TEMP/vector-studio.html"
+          test "$(git hash-object "$RUNNER_TEMP/vector-studio.html")" = aa6ca3767100971ec2478383b4c4bab65dc38e16
+          test ! -e index.html
+          cp "$RUNNER_TEMP/vector-studio.html" index.html
+          git add index.html
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish Vector Studio 16 with glass effects"
+          git push origin HEAD:main
