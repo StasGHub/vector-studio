@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vector Studio</title><p role="status">Загружается Vector Studio…</p>
+<script>
+(async function openStudio() {
+  const status = document.querySelector('[role=status]');
+  try {
+    const count = 59, parts = [];
+    let next = 0, loaded = 0;
+    async function download() {
+      while (next < count) {
+        const index = next++;
+        const response = await fetch('./import/part' + String(index).padStart(3, '0'));
+        if (!response.ok) throw Error('HTTP ' + response.status);
+        parts[index] = await response.arrayBuffer();
+        status.textContent = 'Загружается Vector Studio… ' + Math.round(++loaded * 100 / count) + '%';
+      }
+    }
+    await Promise.all(Array.from({length: 6}, download));
+    const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
+    const bytes = await new Response(stream).arrayBuffer();
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const hex = Array.from(hash, value => value.toString(16).padStart(2, '0')).join('');
+    if (hex !== '2849a98a0e5a43f32babbd6c3038997a208e6e6d10bb50b147a376326a79aee3') throw Error('Ошибка проверки файла');
+    document.open();
+    document.write(new TextDecoder().decode(bytes));
+    document.close();
+  } catch (error) {
+    status.textContent = 'Не удалось загрузить Vector Studio. Обнови страницу. ' + error.message;
+  }
+})();
+</script></html>
