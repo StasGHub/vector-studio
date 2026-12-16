@@ -5,6 +5,7 @@ on:
     paths: ['import/part058']
 permissions:
   contents: write
+  pages: write
 jobs:
   import:
     runs-on: ubuntu-latest
@@ -25,4 +26,11 @@ jobs:
           cp "$RUNNER_TEMP/vector-studio.html" index.html
           git add index.html
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish Vector Studio 16 with glass effects"
-          git push origin HEAD:main
+          git push origin HEAD:refs/heads/ready-vector-studio-16
+      - name: Enable Pages for main when available
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null; then
+            echo '{"source":{"branch":"main","path":"/"},"build_type":"legacy"}' | gh api --method POST "repos/$GITHUB_REPOSITORY/pages" --input -
+          fi
