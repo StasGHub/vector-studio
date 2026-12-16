@@ -1,0 +1,29 @@
+name: Build SVG collection import
+on:
+  push:
+    branches: [build-svg-collections-v20]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified portable editor
+        working-directory: v20
+        run: |
+          set -euo pipefail
+          curl -fsSL https://registry.npmjs.org/dompurify/-/dompurify-3.3.3.tgz -o purify.tgz
+          curl -fsSL https://registry.npmjs.org/jszip/-/jszip-3.10.1.tgz -o zip.tgz
+          sha256sum -c dependencies.sha256
+          git worktree add --detach "$RUNNER_TEMP/release" d1468a56e0908f9ac3727dcf20e46175b84d3abe
+          python3 patch.py "$RUNNER_TEMP/release/index.html"
+          test "$(git hash-object "$RUNNER_TEMP/release/index.html")" = "$(cat expected.txt)"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Open local and Wikimedia SVG collections on the editor artboard"
+          git push origin HEAD:refs/heads/ready-svg-collections-v20
