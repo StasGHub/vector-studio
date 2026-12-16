@@ -1,0 +1,24 @@
+body{--line:#dce4e1;--accent:#185a47;background:#f4f7f5}
+body>header{height:60px;padding:0 22px}
+main{grid-template-columns:minmax(288px,335px) minmax(0,1fr);height:calc(100dvh - 60px)}
+#controls{padding:0 16px 20px;overscroll-behavior:contain}
+.studioTabs{position:sticky;top:0;z-index:2;display:flex;gap:3px;padding:10px 0;background:white;border-bottom:1px solid var(--line);margin-bottom:8px}
+.studioTabs button{flex:1;padding:0 5px;border:0;color:#51635d;font-size:13px;border-radius:8px}
+.studioTabs button[aria-selected=true]{color:#124d39;background:#e3f1e9}
+#controls [role=tabpanel]>section{padding:0;border-bottom:1px solid var(--line)}
+details.studioFold{margin:0;color:inherit;font-size:14px}
+.studioFold>summary,#exportMenu>summary{list-style:none;display:flex;align-items:center;justify-content:space-between}
+.studioFold>summary::-webkit-details-marker,#exportMenu>summary::-webkit-details-marker{display:none}
+.studioFold>summary{padding:12px 2px;min-height:44px;font-size:15px;color:#253e34}
+.studioFold>summary:after,#exportMenu>summary:after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:0 6px 4px 12px}
+.studioFold[open]>summary:after,#exportMenu[open]>summary:after{transform:rotate(225deg);margin-bottom:-3px}
+summary:focus-visible{outline:2px solid #22845e;outline-offset:-2px;border-radius:6px}
+.studioBody{padding:0 2px 14px}.studioBody>.row:empty{display:none}
+#sets14 .studioBody>.row{justify-content:flex-end}
+#controls #reset{display:block;margin:16px auto 0;font-size:13px}
+#exportMenu{position:relative;margin:0;z-index:8;font-size:14px}
+#exportMenu>summary{min-height:38px;background:var(--accent);color:white;padding:0 14px;border-radius:10px}
+#exportList{position:absolute;top:calc(100% + 6px);right:0;width:220px;padding:6px;background:white;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #17332826}
+#exportList button{width:100%;text-align:left;border:0;display:block;font-weight:500;height:40px}
+#controls .design11 .studioBody>label:not(.opt,.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}
+@media(max-width:700px){body>header{height:50px;padding:0 12px}main{height:auto}article{height:42vh;height:42dvh;min-height:190px}.studioTabs{position:static}#controls{padding:0 12px 20px}.studioTabs button{min-height:42px}#exportMenu>summary{min-height:36px}.tools .stack{min-width:0}.tools h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tools .action{flex-shrink:0}}

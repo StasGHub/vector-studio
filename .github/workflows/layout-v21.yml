@@ -1,0 +1,26 @@
+name: Build streamlined editor
+on:
+  push:
+    branches: [build-layout-v21]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified portable editor
+        working-directory: v21
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/release" c366ab30aa3eb235ffbc2a2ba59318e874767fc2
+          python3 patch.py "$RUNNER_TEMP/release/index.html"
+          test "$(git hash-object "$RUNNER_TEMP/release/index.html")" = "$(cat expected.txt)"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Organize editor controls and disable glass and pencil effects"
+          git push origin HEAD:refs/heads/ready-layout-v21
