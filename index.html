@@ -8,7 +8,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 @media(max-width:540px){.brand{font-size:14px;gap:3px}.brand svg{width:19px}header button{font-size:12px;padding:0 6px}.primary svg{display:none}.action{gap:4px}}#shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px}#shapes button{display:grid;place-items:center;color:#66747e;border-color:#e2e7e9;padding:0;height:39px}#shapes button[aria-pressed=true]{background:#e9f6ef;color:#146647;border-color:#298365;box-shadow:inset 0 0 0 1px #298365}#shapeName{font-size:13px;font-weight:600;color:#176247;margin:9px 0 4px}#radius{width:62px;height:30px}#units{width:58px;height:30px;padding:0 5px;margin:0}#slider{width:100%;margin-top:10px}#cornerBox{margin:10px 0}#corners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#corners label{display:grid;gap:4px;font-size:12px}#corners input{height:30px;width:100%}#controls select:disabled{opacity:.56}.shapeBox{font-size:13px}#controls{scrollbar-width:thin}#qa{width:850px;max-width:94vw;max-height:88vh;overflow:auto;padding:22px}#qaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:14px 0}#qaGrid div{cursor:pointer;border-radius:8px;padding:8px;background:#eff7f2;color:#166340;font-size:12px}#qaGrid [aria-pressed="true"]{outline:2px solid #166340}#qaGrid .warn{background:#fff4e0;color:#854809}#qaGrid b{font-size:16px;margin-right:4px}#qaGrid small{display:block;font-size:11px}#qa table{width:100%;border-collapse:collapse;font-size:13px}#qa td,#qa th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}#qa th{position:sticky;top:0;background:white}#qa td:first-child{font-weight:600;width:22%}#qa form{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:10px;background:white;padding:12px 0}#opt9{display:grid;gap:6px;margin:10px 0}#audit9{width:100%;margin-top:8px;color:#155f44;background:#edf6f0}
 .design11>label:not(.opt,.row),.design11 details>label:not(.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}.design11 input[type=color]{width:55px;height:28px;background:none;padding:0;border:0;cursor:pointer}.design11 .row{margin-top:8px}.design11>.row:first-child{margin-top:0}.design11 details{font-size:14px;margin-top:12px}.swatch11{display:flex;gap:7px;margin:10px 0 14px}.swatch11 button{width:25px;height:25px;border-radius:50%;border:1px solid #bbc8ca;padding:0}.swatch11 button:hover{outline:2px solid #157051;outline-offset:1px}.hint11{font-size:12px;background:#eef6f2;color:#175438;padding:9px 11px;border-radius:8px;margin-top:10px;line-height:1.5}.insets11{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0;font-size:12px}.insets11 input[type=number]{display:block;width:100%;margin-top:4px}#contrast11{width:100%;margin-top:10px;font-size:13px}.design11 select{width:100%}#dimensions11 input{width:38%}
 </style>
-<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>28.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>29.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
 <main><aside id="controls">
 <section id="sets14">
 <style>
@@ -863,7 +863,7 @@ async function exportSheet(){
   checked9=null;
   if(!clean){
    const K=await getKit(),content=svg(W,H,assembled());
-   const expanded=new Map(items.map(el=>[el.f[0],!el.brush&&!look.active&&currentFx.type==='off'&&!/<(image|feImage)/i.test(el.ready)?bendArtwork(el.ready,el.w,el.h,{type:'expand'},el.f[0]):el.ready]));
+   const expanded=new Map(items.map(el=>[el.f[0],!drawing.power&&!el.brush&&!look.active&&currentFx.type==='off'&&!/<(image|feImage)/i.test(el.ready)?bendArtwork(el.ready,el.w,el.h,{type:'expand'},el.f[0]):el.ready]));
    const bridge=svg(W,H,assembled(expanded)),audit=await review9(K,bridge,null);
    return finish9(checked9={...audit,bridge,content,clean,key,file:filename,text:'Без исправлений · разделов с замечаниями — '+audit.rows.filter(r=>Object.values(r.left).some(Boolean)).length})
   }
@@ -872,6 +872,7 @@ async function exportSheet(){
   let kept=0;const preserved=[];
   for(let el of items){
    code=el.f[0];
+   if(drawing.power){map.set(code,el.ready);if(map.size%5===1)await pause22();continue}
    if(el.brush&&keepMask){
     map.set(code,el.ready);kept++;
     if(batch12.running)await gate12();
@@ -1170,7 +1171,8 @@ function paintFlags(style){
      if(generation!==paintNumber)return false;
      ready=wrap135(ready,key,el.brush)
     }
-    const url=URL.createObjectURL(blob(svg(w,box,glassFlag(el,ready))));
+    if(drawing.power)ready=glassFlag(el,ready);
+    const url=URL.createObjectURL(blob(svg(w,box,drawing.power?ready:glassFlag(el,ready))));
     const prev=urls.get(key);if(prev)URL.revokeObjectURL(prev.url);
     urls.set(key,{id,url,ready,brush:el.brush,beforeBrush:el.beforeBrush});el.ready=ready;im.src=url;im.style.visibility='';
     if((active||glass.power||drawing.power)&&performance.now()-tick>40&&j+1<pending.length){
@@ -1848,7 +1850,70 @@ function readDrawing(){
   angle:number('drawAngle'),colour:number('drawColour')/100,width:number('drawWidth')/100,
   halo:number('drawHalo')/100,tint:$('drawTint').value};
 }
+// Draw each tube inside its source shape so transparent margins stay clear.
+function neonArt29(art,w,h,o,id){
+ const doc=new DOMParser().parseFromString(svg(w,h,art),'image/svg+xml');
+ const root=doc.documentElement,serializer=new XMLSerializer();
+ const make=(name)=>doc.createElementNS(svgNS,name);
+ const pigment=document.createElement('canvas').getContext('2d');
+ function color(value){
+  if(!CSS.supports('color',value)||value==='none'||value==='transparent')return null;
+  pigment.fillStyle=value;
+  const hex=pigment.fillStyle;
+  return /^#[\da-f]{6}$/i.test(hex)?hex.slice(1).match(/../g).map(v=>parseInt(v,16)):null
+ }
+ const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+ const hex=a=>'#'+a.map(v=>v.toString(16).padStart(2,'0')).join('');
+ const tint=color(o.tint),core=mix(tint,[255,255,255],.64);
+ const tube=Math.min(w,h)*(.0025+.013*o.width),halo=Math.min(w,h)*.045*o.halo;
+ const defs=make('defs');root.prepend(defs);let seq=0;
+ function visit(n,m,parent){
+  if(['clipPath','mask','filter','pattern','style','title','desc','metadata'].includes(n.localName))return;
+  if(n.localName==='defs'){for(const child of [...n.children])visit(child,m,parent);return}
+  const t=n.transform?.baseVal?.consolidate()?.matrix;
+  if(t)m=m.multiply(t);
+  const attr=(key,fallback)=>n.style?.getPropertyValue(key)||n.getAttribute(key)||fallback;
+  const state={fill:attr('fill',parent.fill),stroke:attr('stroke',parent.stroke),width:attr('stroke-width',parent.width),rule:attr('fill-rule',parent.rule),fillAlpha:attr('fill-opacity',parent.fillAlpha),strokeAlpha:attr('stroke-opacity',parent.strokeAlpha)};
+  const d=basicPath(n);
+  if(!d){for(const child of [...n.children])visit(child,m,state);return}
+  const solid=color(state.fill),ink=color(state.stroke),line=n.localName==='line'||state.fill==='none'||Number(state.fillAlpha)===0;
+  if(line&&(!ink||Number(state.strokeAlpha)===0))return;
+  const group=make('g');n.replaceWith(group);group.append(n);
+  for(const key of ['id','transform','opacity','clip-path','mask','filter','display','visibility']){
+   if(n.hasAttribute(key)){group.setAttribute(key,n.getAttribute(key));n.removeAttribute(key)}
+   if(n.style.getPropertyValue(key)){group.style.setProperty(key,n.style.getPropertyValue(key));n.style.removeProperty(key)}
+  }
+  const scale=Math.sqrt(Math.abs(m.a*m.d-m.b*m.c))||1;
+  const base=solid||ink||[68,68,68],dark=mix(base,[7,9,14],.74*o.power);
+  if(solid&&!line){n.style.removeProperty('fill');n.setAttribute('fill',hex(dark))}
+  const glow=make('g');group.append(glow);
+  const alpha=line?state.strokeAlpha:state.fillAlpha;
+  if(alpha!=='1')glow.setAttribute('opacity',alpha);
+  if(!line){
+   const clip=make('clipPath'),shape=make('path');let key;
+   do{key='neon_'+prefix+'_'+(++seq)}while(doc.getElementById(key));
+   clip.id=key;shape.setAttribute('d',d);shape.setAttribute('clip-rule',state.rule);
+   clip.append(shape);defs.append(clip);glow.setAttribute('clip-path','url(#'+key+')')
+  }
+  const radius=tube/scale,spread=halo/scale;
+  const layers=[[radius+spread*2,.14],[radius+spread*1.15,.32],[radius+spread*.5,.62],[radius,1],[radius*.37,1]];
+  for(const [i,[width,amount]] of layers.entries()){
+   if(!halo&&i<3)continue;
+   const path=make('path'),target=i===4?core:tint;
+   path.setAttribute('d',d);path.setAttribute('fill','none');
+   path.setAttribute('stroke',hex(mix(dark,target,amount*o.power)));
+   path.setAttribute('stroke-width',String(line?Math.min(2*width,(parseFloat(state.width)||1)*(1-i*.18)):2*width));
+   path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap',attr('stroke-linecap','round'));
+   glow.append(path)
+  }
+ }
+ const prefix=String(id).replace(/[^\w-]/g,'_');
+ for(const child of [...root.children])if(child!==defs)visit(child,new DOMMatrix(),{fill:'black',stroke:'none',width:1,rule:'nonzero',fillAlpha:'1',strokeAlpha:'1'});
+ return [...root.children].map(n=>serializer.serializeToString(n)).join('')
+}
+
 function drawingLayer(art,id,w,h,o){
+ if(o.mode==="neon"&&o.power)return neonArt29(art,w,h,o,id);
  if(!o.power)return art;
  const pre='drawing_'+id+'_',size=Math.min(w,h),url=k=>'url(#'+pre+k+')';
  const filter=(k,body)=>'<filter id="'+pre+k+'" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="'+w+'" height="'+h+'" color-interpolation-filters="sRGB">'+body+'</filter>';
@@ -1863,12 +1928,6 @@ function drawingLayer(art,id,w,h,o){
    '<mask id="'+pre+'tones" maskUnits="userSpaceOnUse" x="0" y="0" width="'+w+'" height="'+h+'">'+use('filter="'+url('graphite')+'"')+'</mask>'+
    '<pattern id="'+pre+'hatch" patternUnits="userSpaceOnUse" width="'+spacing+'" height="'+spacing+'" patternTransform="rotate('+o.angle+')"><path d="M0 0 Q'+spacing/2+' '+stroke*.5+' '+spacing+' 0 M0 '+spacing+' Q'+spacing/2+' '+(spacing+stroke*.5)+' '+spacing+' '+spacing+'" fill="none" stroke="#332e2c" stroke-width="'+stroke+'"/></pattern>';
   styled=use('filter="'+url('paper')+'"')+'<g mask="'+url('tones')+'">'+rect(url('hatch'))+'</g>';
- }else{
-  const edge=size*(.0025+.013*o.width),blur=size*(.004+.045*o.halo);
-  const bands=['1 0 0 0','0 1 0 0','0 0 1 0','0 0 0 1'];
-  const edges=bands.map((channel,i)=>'<feColorMatrix in="SourceGraphic" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  '+channel+' 0" result="band"/><feMorphology in="band" operator="dilate" radius="'+edge+'" result="high"/><feMorphology in="band" operator="erode" radius="'+edge+'" result="low"/><feComposite in="high" in2="low" operator="arithmetic" k2="1" k3="-1" result="e'+i+'"/>').join('');
-  effects=filter('light',edges+'<feMerge result="edge"><feMergeNode in="e0"/><feMergeNode in="e1"/><feMergeNode in="e2"/><feMergeNode in="e3"/></feMerge><feFlood flood-color="'+o.tint+'"/><feComposite in2="edge" operator="in" result="tube"/><feGaussianBlur stdDeviation="'+blur+'" result="halo"/><feComponentTransfer><feFuncA type="linear" slope="'+(2+4*o.halo)+'"/></feComponentTransfer><feComposite in2="SourceAlpha" operator="in" result="glow"/><feColorMatrix in="SourceGraphic" type="matrix" values=".26 0 0 0 .025  0 .26 0 0 .029  0 0 .26 0 .045  0 0 0 1 0" result="base"/><feComponentTransfer in="tube"><feFuncR type="linear" slope=".55" intercept=".45"/><feFuncG type="linear" slope=".55" intercept=".45"/><feFuncB type="linear" slope=".55" intercept=".45"/></feComponentTransfer><feComposite in2="SourceAlpha" operator="in" result="core"/><feMerge><feMergeNode in="base"/><feMergeNode in="glow"/><feMergeNode in="core"/></feMerge>');
-  styled=use('filter="'+url('light')+'"');
  }
  return '<defs>'+defs+effects+'</defs>'+(o.power<1?use():'')+'<g opacity="'+o.power+'">'+styled+'</g>';
 }
@@ -1952,7 +2011,7 @@ function decorations(ops){
  '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+palette[c]+'"/>').join('');
 }
 function assembled(cleanMap){
- return wrap11((active20()?'<metadata>'+esc(JSON.stringify(active20().sources))+'</metadata>':'')+decorations(decor)+sections.map(s=>'<g id="Region_'+(active20()?'Imported':en[s.id].replaceAll('-','_'))+'">'+decorations(s.ops)+s.flags.map(el=>(glass.power||drawing.power)?positioned(glassFlag(el,cleanMap?cleanMap.get(el.f[0]):el.ready),el.x,el.y):cleanMap?positioned(cleanMap.get(el.f[0]),el.x,el.y):!brushActive()&&!look.active&&currentFx.type==='off'?group(el):positioned(el.ready,el.x,el.y)).join('\n')+'</g>').join('\n'))
+ return wrap11((active20()?'<metadata>'+esc(JSON.stringify(active20().sources))+'</metadata>':'')+decorations(decor)+sections.map(s=>'<g id="Region_'+(active20()?'Imported':en[s.id].replaceAll('-','_'))+'">'+decorations(s.ops)+s.flags.map(el=>drawing.power?positioned(el.ready,el.x,el.y):glass.power?positioned(glassFlag(el,cleanMap?cleanMap.get(el.f[0]):el.ready),el.x,el.y):cleanMap?positioned(cleanMap.get(el.f[0]),el.x,el.y):!brushActive()&&!look.active&&currentFx.type==='off'?group(el):positioned(el.ready,el.x,el.y)).join('\n')+'</g>').join('\n'))
 }
 function packageSheet(){
  const paths=[],refs=new Map();
@@ -3351,7 +3410,7 @@ new ResizeObserver(resize).observe($('stage'));menus14();init14().then(()=>{rend
     const root=doc.documentElement,v=(root.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number);
     const ratio=v.length===4&&v[2]>0&&v[3]>0?v[2]/v[3]:(parseFloat(root.getAttribute('width'))/parseFloat(root.getAttribute('height'))||1);
     const w=icon?128:128*ratio,h=128,scale=icon?Math.min(.91,1-.59*settings.radius):1;
-    const image='<image x="'+w*(1-scale)/2+'" y="'+h*(1-scale)/2+'" width="'+w*scale+'" height="'+h*scale+'" xlink:href="'+await dataUrl(file)+'"/>';
+    const image=drawing.power&&!settings.power?'<g transform="scale('+w/(v[2]||parseFloat(root.getAttribute('width'))||w)+' '+h/(v[3]||parseFloat(root.getAttribute('height'))||h)+') translate('+(-(v[0]||0))+' '+(-(v[1]||0))+')">'+new XMLSerializer().serializeToString(root).replace(/^<svg\b/,'<g').replace(/<\/svg>$/,'</g>')+'</g>':'<image x="'+w*(1-scale)/2+'" y="'+h*(1-scale)/2+'" width="'+w*scale+'" height="'+h*scale+'" xlink:href="'+await dataUrl(file)+'"/>';
     styled=new Blob([svg(w,h,drawingLayer(glassLayer(image,'wm'+row.id,w,h,'<rect width="'+w+'" height="'+h+'"/>',settings,true,ratio),'wm'+row.id,w,h,drawing))],{type:'image/svg+xml'});
    }
    await zip.add(path,styled);manifest.push({...row,path});
