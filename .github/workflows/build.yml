@@ -1,0 +1,23 @@
+name: Build compact EPS release
+on:
+  push:
+    branches: [build-compact-eps-18]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified standalone page
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/release" 8c03e7ca3932fda3a104421abdab03cc10858a77
+          cp patch.py "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release"
+          python3 patch.py
+          test "$(git hash-object index.html)" = 985b50116c98185ea5b32105e0d1f3c339b27b44
+          git add index.html
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Add compact EPS 10 and measured file size reports"
+          git push origin HEAD:refs/heads/ready-compact-eps-18
