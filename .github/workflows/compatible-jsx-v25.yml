@@ -1,0 +1,27 @@
+name: Build streamlined editor
+on:
+  push:
+    branches: [build-compatible-jsx-v25]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified portable editor
+        working-directory: v25
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/release" c10c07759e1e269717eda3f95d37a66d2303f849
+          curl -fsSL https://registry.npmjs.org/pako/-/pako-1.0.11.tgz -o pako.tgz
+          python3 patch.py "$RUNNER_TEMP/release/index.html"
+          test "$(git hash-object "$RUNNER_TEMP/release/index.html")" = "$(cat expected.txt)"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Isolate EPS compression and generate readable legacy-compatible JSX"
+          git push origin HEAD:refs/heads/ready-compatible-jsx-v25
