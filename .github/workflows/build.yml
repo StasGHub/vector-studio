@@ -1,0 +1,25 @@
+name: Verify and build lossless EPS export
+on:
+  push:
+    branches: [build-lossless-eps-19]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build standalone editor from the verified base
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/release" 52fbf0b14f15e89d28b361afc4344d53142f4bd3
+          cp patch.py pack.jsx "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release"
+          test "$(git hash-object index.html)" = 985b50116c98185ea5b32105e0d1f3c339b27b44
+          curl -fsSL https://registry.npmjs.org/pako/-/pako-1.0.11.tgz -o pako.tgz
+          python3 patch.py
+          test "$(git hash-object index.html)" = cc82010b1eccce689cfa05bcc8b8b59b77c895a9
+          git add index.html
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Compress oversized EPS printing streams losslessly after export"
+          git push origin HEAD:refs/heads/ready-lossless-eps-19
