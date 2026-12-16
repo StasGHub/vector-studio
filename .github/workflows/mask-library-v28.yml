@@ -1,0 +1,26 @@
+name: Build streamlined editor
+on:
+  push:
+    branches: [build-mask-library-v28]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified portable editor
+        working-directory: v28
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/release" ef35b9b37907ea5733269ca06c311579dba3842b
+          python3 patch.py "$RUNNER_TEMP/release/index.html"
+          test "$(git hash-object "$RUNNER_TEMP/release/index.html")" = "$(cat expected.txt)"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Add twelve vector masks and five adjustable finishes"
+          git push origin HEAD:refs/heads/ready-mask-library-v28
