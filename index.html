@@ -8,7 +8,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 @media(max-width:540px){.brand{font-size:14px;gap:3px}.brand svg{width:19px}header button{font-size:12px;padding:0 6px}.primary svg{display:none}.action{gap:4px}}#shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px}#shapes button{display:grid;place-items:center;color:#66747e;border-color:#e2e7e9;padding:0;height:39px}#shapes button[aria-pressed=true]{background:#e9f6ef;color:#146647;border-color:#298365;box-shadow:inset 0 0 0 1px #298365}#shapeName{font-size:13px;font-weight:600;color:#176247;margin:9px 0 4px}#radius{width:62px;height:30px}#units{width:58px;height:30px;padding:0 5px;margin:0}#slider{width:100%;margin-top:10px}#cornerBox{margin:10px 0}#corners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#corners label{display:grid;gap:4px;font-size:12px}#corners input{height:30px;width:100%}#controls select:disabled{opacity:.56}.shapeBox{font-size:13px}#controls{scrollbar-width:thin}#qa{width:850px;max-width:94vw;max-height:88vh;overflow:auto;padding:22px}#qaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:14px 0}#qaGrid div{cursor:pointer;border-radius:8px;padding:8px;background:#eff7f2;color:#166340;font-size:12px}#qaGrid [aria-pressed="true"]{outline:2px solid #166340}#qaGrid .warn{background:#fff4e0;color:#854809}#qaGrid b{font-size:16px;margin-right:4px}#qaGrid small{display:block;font-size:11px}#qa table{width:100%;border-collapse:collapse;font-size:13px}#qa td,#qa th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}#qa th{position:sticky;top:0;background:white}#qa td:first-child{font-weight:600;width:22%}#qa form{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:10px;background:white;padding:12px 0}#opt9{display:grid;gap:6px;margin:10px 0}#audit9{width:100%;margin-top:8px;color:#155f44;background:#edf6f0}
 .design11>label:not(.opt,.row),.design11 details>label:not(.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}.design11 input[type=color]{width:55px;height:28px;background:none;padding:0;border:0;cursor:pointer}.design11 .row{margin-top:8px}.design11>.row:first-child{margin-top:0}.design11 details{font-size:14px;margin-top:12px}.swatch11{display:flex;gap:7px;margin:10px 0 14px}.swatch11 button{width:25px;height:25px;border-radius:50%;border:1px solid #bbc8ca;padding:0}.swatch11 button:hover{outline:2px solid #157051;outline-offset:1px}.hint11{font-size:12px;background:#eef6f2;color:#175438;padding:9px 11px;border-radius:8px;margin-top:10px;line-height:1.5}.insets11{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0;font-size:12px}.insets11 input[type=number]{display:block;width:100%;margin-top:4px}#contrast11{width:100%;margin-top:10px;font-size:13px}.design11 select{width:100%}#dimensions11 input{width:38%}
 </style>
-<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>22.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>23.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
 <main><aside id="controls">
 <section id="sets14">
 <style>
@@ -402,15 +402,15 @@ function currentShape(){
  const radii=$('linked').checked?Array(4).fill(num('radius')):['tl','tr','br','bl'].map(num);
  return {id,fixed,radii,unit:$('units').value,smooth:$('smooth').checked}
 }
-function shapeMask(w,h){
- const {id,radii,unit,smooth}=geometry;
+function shapeMask(w,h,code){
+ const {radii,unit,smooth}=geometry,id=shape23(code);
  return outline(id,w,h,radii,unit,smooth)
 }
 
 let geometry;
 function placement(code){
  if(code!=='JP'&&code!=='BR')return [1,0,0];
- return ({star:[.57,0,.03],pin:[.86,0,-.11],triangle:[.60,0,.17],heart:[.76,0,-.055],pennant:[.57,-.2,0],bubble:[.86,0,-.09],diamond:[.86,0,0],ribbon:[.86,-.07,0],shield:[.91,0,-.06]})[geometry.id]||[1,0,0]
+ return ({star:[.57,0,.03],pin:[.86,0,-.11],triangle:[.60,0,.17],heart:[.76,0,-.055],pennant:[.57,-.2,0],bubble:[.86,0,-.09],diamond:[.86,0,0],ribbon:[.86,-.07,0],shield:[.91,0,-.06]})[shape23(code)]||[1,0,0]
 }
 /*// Copyright (c) 2011 Google Inc. All rights reserved.
 //
@@ -1138,7 +1138,7 @@ function paintFlags(style){
  const frag=document.createDocumentFragment(),pending=[];
  const status=$('paintStatus');
  for(const el of items){
-  const {f,x,y,w,h,mode}=el,im=new Image(),key=f[0],id=[w,h,mode,style,el.box,state].join('_');
+  const {f,x,y,w,h,mode}=el,im=new Image(),key=f[0],id=[shape23(key),w,h,mode,style,el.box,state].join('_');
   const prev=urls.get(key);
   im.alt=im.title=f[1]+' · '+letters[key][4][2];
   Object.assign(im.style,{left:(canvas11.x+x*canvas11.k)/W*100+'%',top:(canvas11.y+y*canvas11.k)/H*100+'%',width:w*canvas11.k/W*100+'%',height:el.box*canvas11.k/H*100+'%'});
@@ -1155,7 +1155,9 @@ function paintFlags(style){
     if(generation!==paintNumber)return false;
     const {el,im,id,key}=pending[j],{w,h,box}=el;
     let ready=group({...el,x:0,y:0});
-    if(active&&el.f[12]&&(look.active||currentFx.type!=='off'))throw Error('Для этого сложного SVG отключи деформацию и стилизацию контуров');
+    const layeredSticker=el.f[12]&&look.finish==='sticker'&&look.tone==='original'&&currentFx.type==='off';
+    if(layeredSticker)ready=styleFlag(ready.replace(' transform="translate(0 0)"',''),w,h,key);
+    if(active&&el.f[12]&&!layeredSticker&&(look.active||currentFx.type!=='off'))throw Error('Для этого сложного SVG отключи деформацию и стилизацию контуров');
     if(active&&!el.f[12]){
      const fx=look.finish==='folded'?{...currentFx,pleat:look.b}:currentFx.type==='off'?{type:'expand'}:currentFx;
      ready=bendArtwork(ready,w,h,fx,key);
@@ -1232,7 +1234,7 @@ function tint10(c){
 function styleFlag(xml,w,h,code){
  const doc=new DOMParser().parseFromString(svg(w,h,xml),'image/svg+xml'),root=doc.documentElement.firstElementChild;
  const {tone,a,finish,b}=look,defs=root.querySelector('defs'),base=[...root.children].find(n=>n.hasAttribute('clip-path'));
- const boundary=doc.getElementById(base.getAttribute('clip-path').slice(5,-1)).querySelector('path').getAttribute('d');
+ const boundary=basicPath(doc.getElementById(base.getAttribute('clip-path').slice(5,-1)).firstElementChild);
  const make=(name,attrs,parent)=>{let n=doc.createElementNS(svgNS,name);for(let k in attrs)n.setAttribute(k,attrs[k]);if(parent)parent.append(n);return n};
  const path=(parent,d,fill,attrs={})=>make('path',{d,fill,...attrs},parent);
  const edge=(parent,fill,stroke,width,x=0,y=0)=>path(parent,boundary,fill,{stroke,'stroke-width':width,'stroke-linejoin':'round',transform:'translate('+x+' '+y+')'});
@@ -1267,7 +1269,7 @@ function styleFlag(xml,w,h,code){
  let room=0,ox=0,oy=0;
  if(finish==='shadow'){
   const step=L*.132*b;room=step;
-  const flat=geometry.id==='rect'&&currentFx.type==='off'&&base.querySelector('g')&&boundary==='M0,0h'+w+'v'+h+'h-'+w+'Z';
+  const flat=shape23(code)==='rect'&&currentFx.type==='off'&&base.querySelector('g')&&boundary==='M0,0h'+w+'v'+h+'h-'+w+'Z';
   if(flat)path(frame,'M0 '+h+'l'+step+' '+step+'H'+(w+step)+'V'+step+'L'+w+' 0H0Z','#98aeb3');
   else for(let j=8;j>0;j--)edge(frame,'#98aeb3','#98aeb3',step/6,step*j/8,step*j/8)
  }else if(finish==='sticker'){
@@ -1861,7 +1863,7 @@ function glassFlag(el,source){
  if(label)label.remove();
  const serializer=new XMLSerializer(),serialize=n=>serializer.serializeToString(n);
  const original=Array.from(root.childNodes).map(serialize).join('');
- const path=el.brush||((look.corner&&geometry.id==='rect')?outline('round',el.w,el.h,Array(4).fill(look.corner),'pct',false):shapeMask(el.w,el.h));
+ const path=el.brush||((look.corner&&shape23(el.f[0])==='rect')?outline('round',el.w,el.h,Array(4).fill(look.corner),'pct',false):shapeMask(el.w,el.h,el.f[0]));
  let w=el.w,h=el.h;
  if(!path&&el.mode==='contain'){w=Math.min(w,h*el.f[8]);h=w/el.f[8]}
  const shape=path?'<path fill-rule="evenodd" clip-rule="evenodd" d="'+path+'"/>':'<rect x="'+(el.w-w)/2+'" y="'+(el.h-h)/2+'" width="'+w+'" height="'+h+'"/>';
@@ -1872,7 +1874,7 @@ function glassFlag(el,source){
 
 function group({f,x,y,w,h,mode,runs=[]}){
  const [code,name,,,a,b,u,v,ratio,g,original,alternate]=f;
- const mask=glass.power&&glass.icon?null:look.corner&&geometry.id==='rect'?outline('round',w,h,Array(4).fill(look.corner),'pct',false):shapeMask(w,h),rule=mask&&alternate?alternate:original;
+ const mask=glass.power&&glass.icon?null:look.corner&&shape23(code)==='rect'?outline('round',w,h,Array(4).fill(look.corner),'pct',false):shapeMask(w,h,code),rule=mask&&alternate?alternate:original;
  let sw=w,sh=h,art=g;
  if(mode==='smart'){
   if((!mask&&Math.abs(w/h-ratio)<1e-8)||rule==='flat')mode='stretch';
@@ -1906,8 +1908,8 @@ function assembled(cleanMap){
 }
 function packageSheet(){
  const paths=[],refs=new Map();
- function index(w,h){const key=w+'-'+h;if(!refs.has(key)){refs.set(key,paths.length);paths.push(shapeMask(w,h))}return refs.get(key)}
- return [W,H,items.map(({f,x,y,w,h,mode,runs})=>[f[0],x,y,w,h,mode,runs,index(w,h),placement(f[0])]),decor,sections.map(s=>[s.id,s.ops]),paths]
+ function index(w,h,code){const key=shape23(code)+w+'-'+h;if(!refs.has(key)){refs.set(key,paths.length);paths.push(shapeMask(w,h,code))}return refs.get(key)}
+ return [W,H,items.map(({f,x,y,w,h,mode,runs})=>[f[0],x,y,w,h,mode,runs,index(w,h,f[0]),placement(f[0])]),decor,sections.map(s=>[s.id,s.ops]),paths]
 }
 function arrange(ids,list,h,cols,gap,m,style,mode,ratio,cell,measure){
  const kind=+$('layout').value,panels=kind===4,duo=panels&&ids.length>1;
@@ -1916,7 +1918,7 @@ function arrange(ids,list,h,cols,gap,m,style,mode,ratio,cell,measure){
  const ncol=duo?Math.ceil(cols/2):cols;
  const blocks=ids.map(id=>{
   const flags=list.filter(f=>f[2]===id).map(f=>{
-   const w=h*(ratio||f[8]);return {f,w,h,mode,plan:compose(f,w,h,style)}
+   const w=h*ratio23(f,ratio);return {f,w,h,mode:assigned23(f[0])?(active20()?'contain':'smart'):mode,plan:compose(f,w,h,style)}
   });
   const rows=[];let width=0,depth=0;
   for(let i=0;i<flags.length;i+=ncol){
@@ -2042,7 +2044,7 @@ function render(){
   return
  }
  if(board.format!=='free')filename=filename.slice(0,-4)+'-'+board.width+'x'+board.height+'.svg';
- const cell=$('align').checked?Math.max(...list.map(f=>h*(ratio||f[8]))):0;
+ const cell=$('align').checked?Math.max(...list.map(f=>h*ratio23(f,ratio))):0;
  chooseColumns11(ids,list,h,cols,gap,style,mode,ratio,cell);
  if(board.auto)filename=filename.replace(/-\d+col-/,'-'+board.selected+'col-auto-');
  $('size').textContent=W+' × '+H+' px  ·  '+(W*H/1e6).toFixed(1)+' Мп';
@@ -2958,6 +2960,53 @@ batchSummary13()
  select(0)
 })();
 
+const assignments23=new Map();
+try{
+ const stored=JSON.parse(localStorage.getItem('objectShapes23')||'[]');
+ for(const [set,rows] of stored)assignments23.set(set,new Map(rows.filter(([,v])=>shapes.some(s=>s[0]===v))))
+}catch{}
+function assigned23(code){return assignments23.get(set14.value)?.get(code)}
+function shape23(code){return assigned23(code)||geometry.id}
+const fixed23=new Map(shapes.map(([id,,fixed])=>[id,fixed]));
+function ratio23(f,ratio){
+ const id=assigned23(f[0]);
+ return id?(id==='triangle'&&active20()?f[8]:fixed23.get(id)||f[8]):ratio||f[8]
+}
+;(()=>{
+ const button=document.createElement('button');button.type='button';button.textContent='Форма отдельных объектов…';button.id='objectShapes23';
+ $('shapeName').after(button);
+ const dlg=document.createElement('dialog');dlg.id='shapes23';
+ dlg.innerHTML='<h2>Форма отдельных объектов</h2><label>Найти объект<input type="search" placeholder="Название или код"></label><div class="bar"><button data-all>Выбрать найденные</button><button data-none>Снять выбор</button></div><div class="grid"></div><div class="bar"><label>Форма<select></select></label><button data-apply>Применить</button><button data-close>Готово</button></div><div role="status"></div>';
+ document.body.append(dlg);
+ const q=s=>dlg.querySelector(s),search=q('input'),grid=q('.grid'),choice=q('select'),picked=new Set(),images=new Map();
+ choice.add(new Option('Общая форма',''));for(const [id,title] of shapes)choice.add(new Option(title,id));
+ let rows=[],visible=[];
+ function status(s=''){q('[role=status]').textContent=s||'Выбрано: '+picked.size;q('[data-apply]').disabled=!picked.size}
+ function show(){
+  const filter=search.value.toLocaleLowerCase().trim(),frag=document.createDocumentFragment();
+  visible=rows.filter(f=>[f[1],f[13]||f[0]].join(' ').toLocaleLowerCase().includes(filter));
+  for(const f of visible){
+   const [code,name,,,x,y,w,h,,art]=f,label=document.createElement('label'),check=document.createElement('input'),im=new Image(),caption=document.createElement('span'),shape=document.createElement('small');
+   check.type='checkbox';check.checked=picked.has(code);check.onchange=()=>{if(check.checked)picked.add(code);else picked.delete(code);status()};
+   if(!images.has(code))images.set(code,URL.createObjectURL(blob('<svg xmlns="'+svgNS+'" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'+[x,y,w,h].join(' ')+'">'+art+'</svg>')));
+   im.loading='lazy';im.src=images.get(code);im.alt='';caption.textContent=name;shape.textContent=shapes.find(s=>s[0]===assigned23(code))?.[1]||'Общая форма';
+   caption.append(shape);label.append(check,im,caption);frag.append(label)
+  }
+  grid.replaceChildren(frag);status()
+ }
+ button.onclick=()=>{rows=items.map(e=>e.f);picked.clear();search.value='';choice.value='';dlg.showModal();show()};
+ dlg.onclose=()=>{grid.replaceChildren();for(const url of images.values())URL.revokeObjectURL(url);images.clear();rows=[];visible=[]};
+ q('[data-close]').onclick=()=>dlg.close();search.oninput=show;
+ q('[data-all]').onclick=()=>{visible.forEach(f=>picked.add(f[0]));show()};q('[data-none]').onclick=()=>{picked.clear();show()};
+ q('[data-apply]').onclick=()=>{
+  const set=set14.value,changes=assignments23.get(set)||new Map(),count=picked.size;
+  for(const code of picked){if(choice.value)changes.set(code,choice.value);else changes.delete(code)}
+  if(changes.size)assignments23.set(set,changes);else assignments23.delete(set);
+  let warning='';try{localStorage.setItem('objectShapes23',JSON.stringify([...assignments23].map(([k,v])=>[k,[...v]])))}catch{warning=' · До закрытия страницы'}
+  picked.clear();show();render();status('Применено к объектам: '+count+warning)
+ }
+})();
+
 new ResizeObserver(resize).observe($('stage'));menus14();init14().then(()=>{render();if(live)restoreMasks135()});
 </script><style>
 #commons15{width:min(990px,95vw);max-height:91vh;border:0;border-radius:16px;padding:22px;color:#202733}
@@ -3093,4 +3142,4 @@ summary:focus-visible{outline:2px solid #22845e;outline-offset:-2px;border-radiu
 #exportList button{width:100%;text-align:left;border:0;display:block;font-weight:500;height:40px}
 #controls .design11 .studioBody>label:not(.opt,.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}
 @media(max-width:700px){body>header{height:50px;padding:0 12px}main{height:auto}article{height:42vh;height:42dvh;min-height:190px}.studioTabs{position:static}#controls{padding:0 12px 20px}.studioTabs button{min-height:42px}#exportMenu>summary{min-height:36px}.tools .stack{min-width:0}.tools h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tools .action{flex-shrink:0}}
-</style></html>
+#objectShapes23{width:100%;margin:8px 0}#shapes23{width:min(760px,94vw);max-width:94vw;max-height:90dvh;padding:16px}#shapes23 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:6px;max-height:45dvh;overflow:auto;margin:10px 0}#shapes23 .grid label{border:1px solid var(--line);border-radius:8px;padding:6px;overflow-wrap:anywhere;cursor:pointer}#shapes23 .grid img{width:44px;height:40px;object-fit:contain}#shapes23 small{display:block}#shapes23 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#shapes23 select{width:auto;margin:0}#shapes23 input[type=search]{padding:7px;min-width:0;flex:1}#shapes23>label{margin:10px 0}#shapes23 [role=status]{margin-top:6px}</style></html>
