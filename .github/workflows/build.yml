@@ -1,0 +1,23 @@
+name: Build Vector Studio 17
+on:
+  push:
+    branches: [build-drawing-effects]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply the tested changes to the original app
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/release" ece9eb683dfeb7ad59a38d628d1a3ecd8d5cf12f
+          cp patch.py effects.js "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release"
+          python3 patch.py
+          test "$(git hash-object index.html)" = eadc27113a0ee1d387d1902058bf6c0089403395
+          git add index.html
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Add adjustable pencil hatching and neon outlines"
+          git push origin HEAD:refs/heads/ready-drawing-effects
