@@ -8,7 +8,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 @media(max-width:540px){.brand{font-size:14px;gap:3px}.brand svg{width:19px}header button{font-size:12px;padding:0 6px}.primary svg{display:none}.action{gap:4px}}#shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px}#shapes button{display:grid;place-items:center;color:#66747e;border-color:#e2e7e9;padding:0;height:39px}#shapes button[aria-pressed=true]{background:#e9f6ef;color:#146647;border-color:#298365;box-shadow:inset 0 0 0 1px #298365}#shapeName{font-size:13px;font-weight:600;color:#176247;margin:9px 0 4px}#radius{width:62px;height:30px}#units{width:58px;height:30px;padding:0 5px;margin:0}#slider{width:100%;margin-top:10px}#cornerBox{margin:10px 0}#corners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#corners label{display:grid;gap:4px;font-size:12px}#corners input{height:30px;width:100%}#controls select:disabled{opacity:.56}.shapeBox{font-size:13px}#controls{scrollbar-width:thin}#qa{width:850px;max-width:94vw;max-height:88vh;overflow:auto;padding:22px}#qaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:14px 0}#qaGrid div{cursor:pointer;border-radius:8px;padding:8px;background:#eff7f2;color:#166340;font-size:12px}#qaGrid [aria-pressed="true"]{outline:2px solid #166340}#qaGrid .warn{background:#fff4e0;color:#854809}#qaGrid b{font-size:16px;margin-right:4px}#qaGrid small{display:block;font-size:11px}#qa table{width:100%;border-collapse:collapse;font-size:13px}#qa td,#qa th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}#qa th{position:sticky;top:0;background:white}#qa td:first-child{font-weight:600;width:22%}#qa form{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:10px;background:white;padding:12px 0}#opt9{display:grid;gap:6px;margin:10px 0}#audit9{width:100%;margin-top:8px;color:#155f44;background:#edf6f0}
 .design11>label:not(.opt,.row),.design11 details>label:not(.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}.design11 input[type=color]{width:55px;height:28px;background:none;padding:0;border:0;cursor:pointer}.design11 .row{margin-top:8px}.design11>.row:first-child{margin-top:0}.design11 details{font-size:14px;margin-top:12px}.swatch11{display:flex;gap:7px;margin:10px 0 14px}.swatch11 button{width:25px;height:25px;border-radius:50%;border:1px solid #bbc8ca;padding:0}.swatch11 button:hover{outline:2px solid #157051;outline-offset:1px}.hint11{font-size:12px;background:#eef6f2;color:#175438;padding:9px 11px;border-radius:8px;margin-top:10px;line-height:1.5}.insets11{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0;font-size:12px}.insets11 input[type=number]{display:block;width:100%;margin-top:4px}#contrast11{width:100%;margin-top:10px;font-size:13px}.design11 select{width:100%}#dimensions11 input{width:38%}
 </style>
-<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>25.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>26.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
 <main><aside id="controls">
 <section id="sets14">
 <style>
@@ -2621,12 +2621,12 @@ async function run12(){
  const p=makePlan12();if(!p.total)return;
  bridgeFailed13=false;const options={...many13,direct:many13.direct&&live};
  const old=snapshot12(),stamp='Flags-'+new Date().toISOString().replace(/\D/g,'').slice(0,14)+'-'+crypto.getRandomValues(new Uint16Array(1))[0].toString(16);
- let started=0,folder=null,zip=new Zip12(),part=1,ok=0,failed=0,done=0,fail='',jobs=[],rows=[],file='',warnings=0;
+ let started=0,folder=null,zip=new Zip12(),part=1,ok=0,failed=0,done=0,fail='',jobs=[],rows=[],adobeRows=[],file='',warnings=0;
  const header=['№','Результат','Файл','Ширина','Высота','Флаги','Группа','Форма','Пропорции','Деформация','Деформация %','Цвет','Цвет %','Оформление','Оформление %','Шаблон','Группировка','Подпись','Очистка','Замечания','Колонки','Территории','Обратный изгиб','Цвет фона','Шрифт подписей','Шрифт заголовка','Артборд','Профиль','Файлы','EPS через JSX','Маска'];
  const write=(path,text)=>folder?write12(folder,path,text):zip.add(path,text);
  async function finishPart(){
   if(!rows.length)return;
-  await write('Manifest.csv',csv12([header,...rows]));
+  await write('Manifest.csv',csv12([header,...rows]));await writeCsv26(write,adobeRows);adobeRows=[];
   if(jobs.length)await write('Convert-EPS10.jsx',script12(jobs));
   if(!folder)publish12(zip,stamp+'-'+String(part++).padStart(3,'0')+'.zip');
   zip=new Zip12();jobs=[];rows=[]
@@ -2655,7 +2655,9 @@ async function run12(){
     content=await exportSheet();
     if(!content)throw Error($('empty').textContent||'Пустой лист');
     issue=Object.entries(checked9.summary.left).filter(([,v])=>v).map(([k,v])=>tests9[k]+' '+v).join(', ')
-    pack=await prepare13(content,options,file.slice(0,-4),signal12);
+    const raw=file.slice(0,-4),slash=raw.lastIndexOf('/');
+    const path=options.profile==='adobe'?raw.slice(0,slash+1)+stem26(raw.slice(slash+1)):raw;
+    pack=await prepare13(content,options,path,signal12);
     issue=[issue,...pack.notes].filter(Boolean).join(' · ');
    }catch(e){err=e.message||String(e)}
    if(batch12.stop)break;
@@ -2664,6 +2666,7 @@ async function run12(){
     const src=URL.createObjectURL(blob(content));image.src=src;image.dataset.url=src;image.hidden=false;
     if(prior)URL.revokeObjectURL(prior);
     for(const [path,body] of pack.files)await write(path,body);
+    if(options.profile==='adobe')adobeRows.push(...packRows26(pack,options,metadata26()));
     if(pack.jsx)jobs.push(pack.job);ok++;if(issue)warnings++;
     log12('✓ '+pack.files.map(f=>f[0]).join(' · '))
    }else{failed++;log12('× '+file+' · '+err)}
@@ -2900,16 +2903,17 @@ $('run13').onclick=async()=>{
  const o=read13();
  if(fromBatch13){many13=o;batchSummary13();savePrefs13();estimate12();$('stock13').close();return}
  one13=o;savePrefs13();busyStock13(true);resetLink13();bridgeFailed13=false;
- const stem=fileStem13($('stem13').value||filename.slice(0,-4));
+ const rawStem=fileStem13($('stem13').value||filename.slice(0,-4)),stem=o.profile==='adobe'?stem26(rawStem):rawStem;
  try{
   const pack=await prepare13(prepared13,o,stem,status13);
   let file,body;
-  if(pack.files.length===1&&!pack.jsx)[file,body]=pack.files[0];
+  if(pack.files.length===1&&!pack.jsx&&o.profile!=='adobe')[file,body]=pack.files[0];
   else{
    status13('Упаковываю файлы…');
    const zip=new Zip12();
    for(const [name,data] of pack.files)await zip.add(name,data);
    if(pack.jsx)await zip.add('Convert-EPS10.jsx',script12([pack.job]));
+   if(o.profile==='adobe')await writeCsv26((name,text)=>zip.add(name,text),packRows26(pack,o,metadata26()));
    await zip.add('Export.csv',csv12([['Файл','Байт','Ширина','Высота','Профиль','Замечания'],...pack.files.map(([n,d])=>[n,d.size,pack.m.width,pack.m.height,o.profile,pack.notes.join(' ')])]));
    file=stem+'.zip';body=zip.blob()
   }
@@ -3013,6 +3017,91 @@ function ratio23(f,ratio){
   let warning='';try{localStorage.setItem('objectShapes23',JSON.stringify([...assignments23].map(([k,v])=>[k,[...v]])))}catch{warning=' · До закрытия страницы'}
   picked.clear();show();render();status('Применено к объектам: '+count+warning)
  }
+})();
+
+const categories26=['Animals','Buildings and Architecture','Business','Drinks','The Environment','States of Mind','Food','Graphic Resources','Hobbies and Leisure','Industry','Landscapes','Lifestyle','People','Plants and Flowers','Culture and Religion','Science','Social Issues','Sports','Technology','Transport','Travel'];
+const groups26={W:'warning',P:'prohibition',M:'mandatory action',F:'fire equipment',E:'emergency'};
+const known26={W001:'General warning',P002:'No smoking',M004:'Wear eye protection',M005:'Connect an earth terminal to the ground',E003:'First aid',F001:'Fire extinguisher'};
+function metadata26(){
+ const rows=items.map(e=>e.f),n=rows.length,set=active20(),single=n===1,first=rows[0];
+ if(!n)throw Error('На листе нет объектов');
+ let title,words=[],review=false;
+ if(set){
+  const codes=rows.map(f=>{
+   const code=(f[13]+' '+f[1]).toUpperCase().match(/\b[EFMPW]\d{3}\b/)?.[0];
+   return /ISO[\s_-]*7010/i.test(set.name+' '+f[1])?code:null
+  });
+  if(codes.every(Boolean)){
+   const kinds=[...new Set(codes.map(c=>groups26[c[0]]))],type=kinds.length===1?kinds[0]+' ':'';
+   title=single?(known26[codes[0]]||type.trim()||'Safety')+' sign '+codes[0]:'Set of '+n+' '+type+'safety signs';
+   words=[...(single?[known26[codes[0]],codes[0]]:[]),'safety signs',...kinds.map(k=>k+' sign'),'safety symbols','pictogram','workplace safety']
+  }else{title=single?'Vector illustration':'Collection of '+n+' vector illustrations';words=['vector illustration',single?'graphic':'collection'];review=true}
+ }else{
+  const all=p=>rows.every(p),us=all(f=>meta14[f[0]]?.parent==='US'),world=all(f=>meta14[f[0]]?.kind==='world'&&!f[3]),region=all(f=>f[2]===first[2])&&first[2]<7?en[first[2]].replaceAll('-',' '):'';
+  const parent=meta14[first[0]]?.parent,regional=parent&&all(f=>meta14[f[0]]?.parent===parent&&meta14[f[0]]?.kind==='region'),country=regional&&by14.get(parent)?.[1];
+  const subject=us?'US state flags':world?'national flags':country?'regional flags':'flags';
+  title=single?(us?first[1]+' state flag':'Flag of '+first[1]):us?'Set of '+n+' US state flags':country?'Set of '+n+' regional flags of '+country:(region?'Flags of '+region:'Flag collection')+' with '+n+' '+(world?'national flags':'flags');
+  words=[single?first[1]:subject,us?'United States':country||region,us?'state flags':world?'national flag':'flag',n===50&&us?'50 states':'',single?'flag':'flag collection',single?'symbol':'flag set',us||world?'geography':'symbols',...(!single&&n<=6?rows.map(f=>f[1]):[])]
+ }
+ const looks={sticker:'sticker',glossy:'glossy',shadow:'shadow',badge:'badge',folded:'folded',vintage:'vintage',mono:'monochrome',pastel:'pastel',outline:'outline'};
+ const styles=[looks[look.finish],looks[look.tone],brushActive()&&/brush|grunge|worn|distress|пот[её]рт/i.test(get135($('mask135').value)?.name||'')?'textured':'',drawing.power&&drawing.mode==='neon'?'neon':''].filter(Boolean);
+ if(styles.length&&title.length+styles[0].length+10<=70)title+=' in '+styles[0]+' style';
+ if($('labels').checked&&title.length+12<=70)title+=' with labels';
+ const shapeNames={circle:'circular',triangle:'triangular',square:'square',round:'rounded',soft:'rounded square',shield:'shield shape',hex:'hexagonal',star:'star shape'};
+ const shapeIds=[...new Set(rows.map(f=>shape23(f[0])))];
+ const uniform=shapeIds.length===1&&(!set||rows.every(f=>assigned23(f[0]))||shapeIds[0]!=='rect')?shapeNames[shapeIds[0]]:'';
+ words.push(...styles,uniform,$('labels').checked?'labeled':'',single?'':'collection','vector');
+ title=title.replace(/[,;\r\n]+/g,' ').replace(/\s+/g,' ').trim();
+ if(title.length>70)title=title.slice(0,71).replace(/\s+\S*$/,'').slice(0,70);
+ title=title[0].toUpperCase()+title.slice(1);
+ const key=JSON.stringify([set14.value,rows.map(f=>f[0]),title,words,$('shape').value]);
+ const base={title,category:8,words:unique26(words),review};
+ let saved;try{saved=JSON.parse(localStorage.getItem('metadata26:'+hash26(key)));if(saved?.key!==key)saved=null}catch{}
+ return {...base,...saved?.data,key}
+}
+function unique26(list){const seen=new Set();return list.filter(Boolean).map(s=>s.trim()).filter(s=>{const k=s.toLowerCase();if(!k||seen.has(k))return false;seen.add(k);return true})}
+function hash26(text){let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);return (h>>>0).toString(36)}
+function stem26(raw){return /^[A-Za-z0-9][A-Za-z0-9_-]{0,25}$/.test(raw)?raw:(raw.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,18)||'vector')+'-'+hash26(raw)}
+function record26(file,m){return [file,m.title,m.words.join(', '),m.category,'']}
+function csv26(rows){return '\uFEFFFilename,Title,Keywords,Category,Releases\r\n'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n'}
+function packRows26(pack,o,m){
+ const names=pack.files.map(([name])=>name.split('/').pop()).filter(n=>!n.endsWith('.svg')||o.svg);
+ if(pack.jsx)names.push(pack.job[0].split('/').pop().replace(/\.svg$/,'.eps'));
+ return names.map(n=>record26(n,m))
+}
+async function writeCsv26(write,rows){
+ let block=[],bytes=100,part=1;
+ const flush=async()=>{await write(part===1?'AdobeStock.csv':'AdobeStock_'+part+'.csv',csv26(block));part++;bytes=100;block=[]};
+ for(const row of rows){const size=new Blob([csv26([row])]).size;if(block.length&&(bytes+size>999000||block.length>=4999))await flush();block.push(row);bytes+=size}
+ if(block.length)await flush()
+}
+function download26(name,body){const a=document.createElement('a'),url=URL.createObjectURL(body);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+;(()=>{
+ const dlg=document.createElement('dialog');dlg.id='metaDialog26';dlg.style.cssText='width:min(520px,94vw);max-width:94vw;max-height:90dvh;overflow:auto';
+ dlg.innerHTML='<h2>Атрибуция Adobe Stock</h2><p role="status"></p><label>Название на английском<input id="mt26" maxlength="70"></label><label>Категория<select id="mc26"></select></label><label>Ключевые слова по важности<textarea id="mk26" rows="4"></textarea></label><label>Файл для загрузки<select id="mf26"><option value="eps">EPS 10</option><option value="svg">SVG</option></select></label><label>Имя без расширения<input id="mn26" maxlength="26"></label><p>Слова разделяются запятыми. В комплект EPS входит сценарий Illustrator.</p><button id="csv26">Скачать CSV</button> <button id="zip26">Комплект + CSV</button> <button id="done26">Готово</button>';
+ document.body.append(dlg);for(const el of dlg.querySelectorAll('label'))el.style.cssText='display:grid;gap:3px;margin:10px 0';for(const el of dlg.querySelectorAll('input,textarea,select'))el.style.cssText='width:100%;padding:7px;margin:0;font:inherit';
+ categories26.forEach((v,i)=>$('mc26').add(new Option((i+1)+' · '+v,i+1)));
+ const btn=document.createElement('button');btn.textContent='Атрибуция Adobe Stock';btn.id='meta26';$('exportList').append(btn);
+ let meta;
+ btn.onclick=()=>{if(!items.length||cleaning||batch12.running)return;$('exportMenu').open=false;meta=metadata26();$('mt26').value=meta.title;$('mc26').value=meta.category;$('mk26').value=meta.words.join(', ');$('mn26').value=meta.stem||stem26(meta.title);dlg.querySelector('p').textContent=meta.review?'Проверь тему импортированного SVG и уточни описание.':'';dlg.showModal()};
+ async function finish(action){
+  const title=$('mt26').value.trim(),words=unique26($('mk26').value.split(',')),category=+$('mc26').value,stem=$('mn26').value.trim(),ext=$('mf26').value,status=dlg.querySelector('p');
+  if(!title||title.length>70||/[,\r\n]/.test(title)||!/[a-z]/i.test(title)||/\p{Script=Cyrillic}/u.test(title+' '+words.join(' '))){status.textContent='Введи английское название до 70 символов без запятых и английские ключевые слова.';return}
+  if(!words.length||words.length>50){status.textContent='Нужно от 1 до 50 разных ключевых слов.';return}
+  if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,25}$/.test(stem)||fileStem13(stem)!==stem){status.textContent='Имя: до 26 латинских букв, цифр, дефисов или подчёркиваний.';return}
+  const data={title,words,category,stem},name=stem+'.'+ext,csv=csv26([record26(name,data)]);
+  try{localStorage.setItem('metadata26:'+hash26(meta.key),JSON.stringify({key:meta.key,data}))}catch{}
+  if(action==='done'){dlg.close();return}
+  if(action==='csv'){download26('AdobeStock.csv',new Blob([csv],{type:'text/csv;charset=utf-8'}));status.textContent='CSV для '+name;return}
+  dlg.inert=true;status.textContent='Готовлю комплект…';
+  try{const v=await exportSheet();if(!v)throw Error('Проверь отчёт об экспорте');
+   if(ext==='eps'&&Math.max(W,H)>16300)throw Error('Сторона артборда превышает предел EPS 10');
+   const zip=new Zip12();await zip.add(stem+'.svg',v);await zip.add('AdobeStock.csv',csv);
+   if(ext==='eps')await zip.add('Convert-EPS10.jsx',script12([[stem+'.svg',W,H,true]]));
+   download26(stem+'.zip',zip.blob());status.textContent='Готово · '+name
+  }catch(e){status.textContent=e.message}finally{dlg.inert=false}
+ }
+ $('done26').onclick=()=>finish('done');$('csv26').onclick=()=>finish('csv');$('zip26').onclick=()=>finish('zip');
 })();
 
 new ResizeObserver(resize).observe($('stage'));menus14();init14().then(()=>{render();if(live)restoreMasks135()});
