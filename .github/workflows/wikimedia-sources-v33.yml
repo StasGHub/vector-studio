@@ -1,0 +1,26 @@
+name: Build streamlined editor
+on:
+  push:
+    branches: [build-wikimedia-sources-v33-final]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified portable editor
+        working-directory: v33
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/release" 256c73c8e39c2b6aa56f7a90a62057ac2b6dea56
+          python3 patch.py "$RUNNER_TEMP/release/index.html"
+          test "$(git hash-object "$RUNNER_TEMP/release/index.html")" = "$(cat expected.txt)"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Import and organize SVG collections from Wikipedia pages and Commons searches"
+          git push origin HEAD:refs/heads/ready-wikimedia-sources-v33-final
