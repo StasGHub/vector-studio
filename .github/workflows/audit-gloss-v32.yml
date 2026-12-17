@@ -1,0 +1,26 @@
+name: Build streamlined editor
+on:
+  push:
+    branches: [build-audit-gloss-v32]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified portable editor
+        working-directory: v32
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/release" 9ac980a85a77d402b1d74d7c775d430b86489579
+          python3 patch.py "$RUNNER_TEMP/release/index.html"
+          test "$(git hash-object "$RUNNER_TEMP/release/index.html")" = "$(cat expected.txt)"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Verify saved EPS print data and use opaque vector gloss"
+          git push origin HEAD:refs/heads/ready-audit-gloss-v32
