@@ -8,7 +8,7 @@ details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cur
 @media(max-width:540px){.brand{font-size:14px;gap:3px}.brand svg{width:19px}header button{font-size:12px;padding:0 6px}.primary svg{display:none}.action{gap:4px}}#shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px}#shapes button{display:grid;place-items:center;color:#66747e;border-color:#e2e7e9;padding:0;height:39px}#shapes button[aria-pressed=true]{background:#e9f6ef;color:#146647;border-color:#298365;box-shadow:inset 0 0 0 1px #298365}#shapeName{font-size:13px;font-weight:600;color:#176247;margin:9px 0 4px}#radius{width:62px;height:30px}#units{width:58px;height:30px;padding:0 5px;margin:0}#slider{width:100%;margin-top:10px}#cornerBox{margin:10px 0}#corners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#corners label{display:grid;gap:4px;font-size:12px}#corners input{height:30px;width:100%}#controls select:disabled{opacity:.56}.shapeBox{font-size:13px}#controls{scrollbar-width:thin}#qa{width:850px;max-width:94vw;max-height:88vh;overflow:auto;padding:22px}#qaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:14px 0}#qaGrid div{cursor:pointer;border-radius:8px;padding:8px;background:#eff7f2;color:#166340;font-size:12px}#qaGrid [aria-pressed="true"]{outline:2px solid #166340}#qaGrid .warn{background:#fff4e0;color:#854809}#qaGrid b{font-size:16px;margin-right:4px}#qaGrid small{display:block;font-size:11px}#qa table{width:100%;border-collapse:collapse;font-size:13px}#qa td,#qa th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}#qa th{position:sticky;top:0;background:white}#qa td:first-child{font-weight:600;width:22%}#qa form{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:10px;background:white;padding:12px 0}#opt9{display:grid;gap:6px;margin:10px 0}#audit9{width:100%;margin-top:8px;color:#155f44;background:#edf6f0}
 .design11>label:not(.opt,.row),.design11 details>label:not(.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}.design11 input[type=color]{width:55px;height:28px;background:none;padding:0;border:0;cursor:pointer}.design11 .row{margin-top:8px}.design11>.row:first-child{margin-top:0}.design11 details{font-size:14px;margin-top:12px}.swatch11{display:flex;gap:7px;margin:10px 0 14px}.swatch11 button{width:25px;height:25px;border-radius:50%;border:1px solid #bbc8ca;padding:0}.swatch11 button:hover{outline:2px solid #157051;outline-offset:1px}.hint11{font-size:12px;background:#eef6f2;color:#175438;padding:9px 11px;border-radius:8px;margin-top:10px;line-height:1.5}.insets11{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0;font-size:12px}.insets11 input[type=number]{display:block;width:100%;margin-top:4px}#contrast11{width:100%;margin-top:10px;font-size:13px}.design11 select{width:100%}#dimensions11 input{width:38%}
 </style>
-<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>29.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>30.0</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
 <main><aside id="controls">
 <section id="sets14">
 <style>
@@ -857,6 +857,11 @@ async function exportSheet(){
   if(!await finishPreview())return;
   const clean=$('clean').checked,keepMask=$('maskExport').value==='keep',key=JSON.stringify([W,H,filename,keepMask,inputs.map(i=>i.type==='checkbox'?i.checked:i.value),items.map(e=>[e.f[0],e.x,e.y,urls.get(e.f[0])?.url])]);
   function finish9(record){
+   if(!record.organized){
+    record.content=organizeLayers30(record.content,items);
+    if(record.bridge)record.bridge=organizeLayers30(record.bridge,items);
+    record.organized=true
+   }
    info.textContent=record.text;$('audit9').textContent='Открыть отчёт';filename=record.file;return record.content
   }
   if(checked9?.key===key)return finish9(checked9);
@@ -2023,6 +2028,78 @@ function decorations(ops){
  '<path fill="'+palette[c]+'" transform="translate('+x+' '+y+') scale('+w+')" d="'+headingData[k][1]+'"><title>'+headingData[k][2]+'</title></path>':
  '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="'+r+'" fill="'+palette[c]+'"/>').join('');
 }
+// Organize only the export copy. The editor and its geometry audit keep their own IDs.
+function organizeLayers30(source,entries){
+ const doc=new DOMParser().parseFromString(source,'image/svg+xml'),root=doc.documentElement;
+ if(root.localName!=='svg')throw Error('Не удалось подготовить слои SVG');
+ const editorNS='http://www.inkscape.org/namespaces/inkscape';
+ const used=new Set([...root.querySelectorAll('[id]')].map(n=>n.id));
+ const refs=new Set();
+ for(const m of source.matchAll(/(?:url\(\s*['"]?#|(?:xlink:)?href=["']#)([^)"'\s]+)/g))refs.add(m[1]);
+ const keep=new Set(),counts=new Map();
+ function label(node,name){
+  node.setAttribute('data-name',name);
+  node.setAttributeNS(editorNS,'inkscape:label',name);
+  if(!refs.has(node.id)){
+   const base=name.normalize('NFC').replace(/[^\p{L}\p{N}_.-]+/gu,'_').replace(/^([^\p{L}_])/u,'_$1')||'Object';
+   let id=base,n=1;while(used.has(id))id=base+'_'+(++n);
+   node.id=id;used.add(id)
+  }
+  keep.add(node)
+ }
+ function objectName(el){
+  const name=String(el.f[1]).replace(/\.svg$/i,'').replace(/_/g,' ').trim()||'Object';
+  const n=(counts.get(name)||0)+1;counts.set(name,n);
+  return n===1?name:name+' ('+n+')'
+ }
+ const groups=[...root.querySelectorAll('g')];
+ const objects=new Map(entries.map(el=>[el.f[0],el]));
+ for(const g of groups){
+  const id=g.id.replace(/^icon\d+_/,'');
+  if(id.startsWith('flag_')&&objects.has(id.slice(5))){
+   const name=objectName(objects.get(id.slice(5)));label(g,name);
+   let title=[...g.children].find(n=>n.localName==='title');
+   if(!title){title=doc.createElementNS(svgNS,'title');g.prepend(title)}
+   title.textContent=name
+  }else if(id.startsWith('label_')&&objects.has(id.slice(6)))label(g,'Caption');
+  else if(g.hasAttribute('data-source-name')){label(g,g.getAttribute('data-source-name'));g.removeAttribute('data-source-name')}
+ }
+ const regions=groups.filter(g=>g.id.startsWith('Region_'));
+ if(regions.length>1)for(const g of regions)label(g,g.id.slice(7).replace(/_/g,' '));
+ for(const container of [...regions,doc.getElementById('Composition')].filter(Boolean)){
+  const decorations=[...container.children].filter(n=>['path','rect','text'].includes(n.localName));
+  if(decorations.length){
+   const header=doc.createElementNS(svgNS,'g');decorations[0].before(header);
+   for(const n of decorations)header.append(n);label(header,'Layout')
+  }
+ }
+ for(const node of root.querySelectorAll('[id]')){
+  if(!refs.has(node.id)&&/^I[0-9a-f]{32}_\d+d\d+$/i.test(node.id)&&!keep.has(node))node.removeAttribute('id')
+ }
+ const bg=doc.getElementById('Artboard_background');
+ if(bg)bg.setAttribute('data-name','Background');
+ // A transform-only wrapper can be distributed over its children. Compositing,
+ // clipping and referenced groups must retain their original coordinate system.
+ for(const g of groups.reverse()){
+  if(keep.has(g)||refs.has(g.id)||g.closest('defs,clipPath,mask,filter,pattern,symbol,marker'))continue;
+  g.removeAttribute('id');
+  const attrs=[...g.attributes].filter(a=>a.namespaceURI!=='http://www.w3.org/2000/xmlns/');
+  if(attrs.some(a=>a.name!=='transform')){
+   if(g.hasAttribute('clip-path')||g.hasAttribute('mask'))g.setAttribute('data-name','Masked artwork');
+   continue
+  }
+  const matrix=g.getAttribute('transform');
+  if(matrix&&[...g.children].some(c=>c.id&&refs.has(c.id)))continue;
+  for(const child of [...g.children]){
+   if(matrix&&!['defs','metadata','title','desc'].includes(child.localName)){
+    child.setAttribute('transform',matrix+(child.hasAttribute('transform')?' '+child.getAttribute('transform'):''))
+   }
+  }
+  g.replaceWith(...g.childNodes)
+ }
+ return new XMLSerializer().serializeToString(root)
+}
+
 function assembled(cleanMap){
  return wrap11((active20()?'<metadata>'+esc(JSON.stringify(active20().sources))+'</metadata>':'')+decorations(decor)+sections.map(s=>'<g id="Region_'+(active20()?'Imported':en[s.id].replaceAll('-','_'))+'">'+decorations(s.ops)+s.flags.map(el=>drawing.power?positioned(el.ready,el.x,el.y):glass.power?positioned(glassFlag(el,cleanMap?cleanMap.get(el.f[0]):el.ready),el.x,el.y):cleanMap?positioned(cleanMap.get(el.f[0]),el.x,el.y):!brushActive()&&!look.active&&currentFx.type==='off'?group(el):positioned(el.ready,el.x,el.y)).join('\n')+'</g>').join('\n'))
 }
@@ -2336,7 +2413,14 @@ function svgRow20(source,info,id,index){
  const clean=DOMPurify.sanitize(root,{RETURN_DOM_FRAGMENT:true,USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['style','a','foreignObject','animate','set','animateTransform','animateMotion','feImage','image']}).firstElementChild;
  if(!clean||!clean.querySelector('path,rect,circle,ellipse,line,polyline,polygon,use,text'))throw Error('Нет поддерживаемых векторных объектов');
  const code=id+'_'+(index+1),ids=new Map(),elements=[clean,...clean.querySelectorAll('*')];
- elements.forEach((el,i)=>{if(el.hasAttribute('id'))ids.set(el.id,code+'d'+i)});
+ elements.forEach((el,i)=>{
+  if(el.localName==='g'){
+   const name=el.getAttribute('data-name')||el.getAttribute('aria-label')||el.querySelector(':scope > title')?.textContent||el.id;
+   if(name&&!/^(?:g|group|layer|path|svg|clip|rect|shape|object)[ _-]*[\d_-]*$/i.test(name)&&!/^I[0-9a-f]{32}/i.test(name))
+    el.setAttribute('data-source-name',name.trim().slice(0,100))
+  }
+  if(el.hasAttribute('id'))ids.set(el.id,code+'d'+i)
+ });
  for(const el of elements)for(const a of [...el.attributes]){
   const v=a.value.trim();
   if(a.localName==='id'){a.value=ids.get(v);continue}
@@ -3303,7 +3387,7 @@ async function iconPack27(entries,status){
  const meta=metadata26(entries,true),stem=stem26(meta.title);
  const src=active20()?.sources,byCode=src?new Map(active20().rows.map((r,i)=>[r[0],src[i]])):null;
  const sources=byCode?'<metadata>'+esc(JSON.stringify(entries.map(e=>byCode.get(e.f[0]))))+'</metadata>':'';
- const zip=new Zip12();await zip.add(stem+'.svg',svg(w,h,sources+parts.join('\n')));await zip.add('AdobeStock.csv',csv26([record26(stem+'.svg',meta)]));
+ const zip=new Zip12();await zip.add(stem+'.svg',organizeLayers30(svg(w,h,sources+parts.join('\n')),entries));await zip.add('AdobeStock.csv',csv26([record26(stem+'.svg',meta)]));
  return {zip,name:stem+'.zip',strokeNames,review:meta.review}
 }
 ;(()=>{
