@@ -1,0 +1,26 @@
+name: Build streamlined editor
+on:
+  push:
+    branches: [build-individual-objects-v31]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build verified portable editor
+        working-directory: v31
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/release" a1ffe9cd21a515caf20d834c34d96e31e51d7009
+          python3 patch.py "$RUNNER_TEMP/release/index.html"
+          test "$(git hash-object "$RUNNER_TEMP/release/index.html")" = "$(cat expected.txt)"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Export individual objects with artwork, labels and stock metadata"
+          git push origin HEAD:refs/heads/ready-individual-objects-v31
