@@ -1,0 +1,28 @@
+name: Verify vector cutting
+on:
+  push:
+    branches: [build-cut-v34-b]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -eu
+          git worktree add --detach "$RUNNER_TEMP/release" b9862335f23a147e782805fbe9381e076d436855
+          cp -R v34 "$RUNNER_TEMP/release/"
+          cd "$RUNNER_TEMP/release"
+          python3 v34/patch.py
+          npm install --prefix v34 puppeteer-core@24.32.1 --no-audit --no-fund >/dev/null
+          python3 -m http.server 8877 >/tmp/http34.log 2>&1 &
+          node v34/test.cjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Bake clipping masks into editable compound vector paths"
+          git push origin HEAD:refs/heads/ready-cut-v34-b
