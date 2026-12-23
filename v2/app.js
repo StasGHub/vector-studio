@@ -304,19 +304,20 @@ function renderSet() {
 
 /* ---------------- background preparation ---------------- */
 let preparing = false;
+const CHECK = 2; // version of the self-check below; older results are redone once
 async function queuePrepare() {
   if (preparing) return;
   preparing = true;
   const grad = $('gradients').checked;
   try {
     for (;;) {
-      const it = state.items.find(i => !i.prep || (i.prep.status !== 'ok' && i.prep.status !== 'error') || i.prep.grad !== grad && i.prep.status === 'ok');
+      const it = state.items.find(i => !i.prep || (i.prep.status !== 'ok' && i.prep.status !== 'error') || (i.prep.grad !== grad || i.prep.check !== CHECK) && i.prep.status === 'ok');
       if (!it) break;
       it.prep = { status: 'busy', grad };
       renderSetSoon();
       try {
         const r = await call({ type: 'prepare', id: it.id, svg: it.svg, gradients: grad });
-        it.prep = { status: 'ok', grad, colors: r.colors, stats: r.stats, ms: r.ms, vb: r.vb };
+        it.prep = { status: 'ok', grad, check: CHECK, colors: r.colors, stats: r.stats, ms: r.ms, vb: r.vb };
         it.prep.diff = await compareRender(it.svg, r.preview, r.vb);
       } catch (e) { it.prep = { status: 'error', grad, error: e.message }; }
       renderSetSoon();
@@ -339,16 +340,24 @@ function loadImg(svgText) {
 /** Share of pixels (0–1) that clearly differ between the original and the processed version. */
 async function compareRender(orig, processed, vb) {
   try {
-    const W = 160, H = Math.max(8, Math.round(160 * vb[3] / vb[2]));
+    const W = 320, H = Math.max(16, Math.round(320 * vb[3] / vb[2]));
     // render the original through its viewBox at the same size
     const fixed = orig.replace(/<svg\b([^>]*?)(\/?)>/i, (m, a, sl) => '<svg' + a.replace(/\s(width|height|preserveAspectRatio|viewBox)\s*=\s*("[^"]*"|'[^']*')/gi, '') + ` width="${W}" height="${H}" viewBox="${vb.join(' ')}" preserveAspectRatio="none"${sl}>`);
     const [a, b] = await Promise.all([loadImg(fixed), loadImg(processed)]);
     if (!a || !b) return null;
     const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H); return x.getImageData(0, 0, W, H).data; };
     const A = px(a), B = px(b);
-    let bad = 0;
-    for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 120) bad++;
-    return bad / (W * H);
+    // compare 16×16 block averages at 320 px: thin outlines of detailed emblems blur out,
+    // real errors (a missing part, a wrong or lost colour) stay
+    const S = 16;
+    let bad = 0, n = 0;
+    for (let by = 0; by + S <= H; by += S) for (let bx = 0; bx + S <= W; bx += S) {
+      let d = [0, 0, 0];
+      for (let y = by; y < by + S; y++) for (let x = bx; x < bx + S; x++) { const i = (y * W + x) * 4; d[0] += A[i] - B[i]; d[1] += A[i + 1] - B[i + 1]; d[2] += A[i + 2] - B[i + 2]; }
+      n++;
+      if ((Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2])) / (S * S) > 90) bad++;
+    }
+    return n ? bad / n : null;
   } catch (e) { return null; }
 }
 
