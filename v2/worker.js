@@ -108,6 +108,36 @@ onmessage = async ev => {
       const audit = VS.audit(res.svg, res.report);
       return reply({ ok: true, svg: res.svg, report: res.report, audit });
     }
+    if (m.type === 'singles') {
+      const o = m.options;
+      let texture = null, rotated = null;
+      if (o.texture && textures.has(o.texture.id)) {
+        let tile = textures.get(o.texture.id);
+        if (o.texture.rotate) { rotated = VS.rotateTile(tile, o.texture.rotate); tile = rotated; }
+        texture = { tile, rel: o.texture.size || 1 };
+      }
+      const prior = [];
+      const out = [];
+      const t0 = Date.now();
+      for (let i = 0; i < m.entries.length; i++) {
+        const e = m.entries[i];
+        const p = cache.get(keyOf(e.id, o.gradients));
+        if (!p) { out.push({ id: e.id, error: 'не обработана' }); continue; }
+        VS.resetOpFailures();
+        try {
+          const seedBase = o.vary === false ? 1 : VS.hashStr(e.stem || e.id);
+          const r = VS.buildSingle({ id: e.id, caption: e.caption, name: e.name, prep: p },
+            Object.assign({}, o, { texture, simLimit: o.vary === false ? 1 : o.simLimit }), o.vary === false ? [] : prior, seedBase);
+          const audit = VS.audit(r.svg, r.report);
+          out.push({ id: e.id, stem: e.stem, svg: r.svg, W: r.report.W, H: r.report.H, bytes: r.report.bytes, cutFail: r.report.cutFail, opFail: VS.opFailures(),
+            gradients: r.report.gradients, bad: audit.filter(a => !a.ok).map(a => a.label), seed: r.seed, sim: texture ? r.sim : null, tries: r.tries,
+            colors: VS.palette([p]).slice(0, 5).map(c => ({ hex: c.hex, a: c.a })) });
+        } catch (err) { out.push({ id: e.id, error: err && err.message || String(err) }); }
+        postMessage({ rid: m.rid, progress: (i + 1) / m.entries.length });
+      }
+      if (rotated) rotated.mask.delete();
+      return reply({ ok: true, files: out, ms: Date.now() - t0 });
+    }
     throw new Error('Неизвестная команда ' + m.type);
   } catch (e) {
     reply({ ok: false, error: e && e.message || String(e) });

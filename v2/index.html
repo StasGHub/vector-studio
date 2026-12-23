@@ -8,9 +8,9 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 2 · оформление и стили</span></div>
+  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 3 · отдельные файлы, CSV и EPS</span></div>
   <nav class="steps">
-    <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Оформление</span><span>5 Текстура</span><span>6 Проверка</span>
+    <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Оформление</span><span>5 Текстура</span><span>6 Проверка</span><span>7 Файлы</span>
   </nav>
   <a class="old" href="../" title="Старая версия продолжает работать">Старая версия ↗</a>
 </header>
@@ -180,12 +180,35 @@
         <input id="fileName" value="vector-set" spellcheck="false">
         <button id="download" class="primary" disabled>Скачать SVG</button>
       </div>
-      <small class="note">SVG Adobe Stock принимает напрямую. EPS 10 для других стоков сделает скрипт Illustrator на этапе 3.</small>
+      <small class="note">SVG Adobe Stock принимает напрямую. EPS 10 для других стоков делает скрипт Illustrator из архива отдельных файлов (карточка 7).</small>
+    </div>
+    <div class="card">
+      <h2>7. Отдельные файлы и метаданные</h2>
+      <div class="form">
+        <label class="chk"><input id="sgStyle" type="checkbox" checked> Оформление как на листе (форма, рамка, тень, фон)</label>
+        <label class="chk"><input id="sgCaptions" type="checkbox"> Подпись на каждом файле</label>
+        <label class="chk" data-when="texSel"><input id="sgVary" type="checkbox" checked> Своя текстура в каждом файле</label>
+        <label class="chk"><input id="sgSkipRed" type="checkbox" checked> Не брать файлы с красной лицензией</label>
+        <label>Категория Adobe <select id="sgCat"></select></label>
+        <label>Файлы в CSV Adobe <select id="sgExt"><option value="svg">.svg (загружаю SVG)</option><option value="eps">.eps (загружаю EPS)</option></select></label>
+        <label class="wide">Свои ключевые слова, в начало <input id="sgWords" spellcheck="false" placeholder="например: africa, african flags"></label>
+        <label class="chk"><input id="sgShutter" type="checkbox" checked> CSV для Shutterstock (.eps)</label>
+      </div>
+      <div class="row">
+        <button id="singles" class="primary">Собрать файлы (ZIP)</button>
+        <div class="progress"><div id="sgProgress"></div></div>
+      </div>
+      <div id="sgInfo" class="status"></div>
+      <div id="sgWarn" class="warnings"></div>
+      <small class="note">В архиве: SVG каждой работы, AdobeStock.csv, attribution.csv с авторами и лицензиями, скрипт Convert-EPS10.jsx. Запусти скрипт в Illustrator (Файл → Сценарии → Другой сценарий) из папки files: он сохранит EPS 10 рядом и проверит каждый EPS на растр.</small>
     </div>
   </section>
 </main>
 
 <div id="toast" class="toast" hidden></div>
+<script src="meta.js"></script>
+<script src="zip.js"></script>
+<script src="eps.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

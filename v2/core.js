@@ -1030,6 +1030,142 @@ function tiledMask(tile, scale, ox, oy, r) {
 VS.tiledMask = tiledMask;
 
 
+
+/* ---------------- stage 3: per-file texture variation and similarity ---------------- */
+/** Points of every contour of a path (curves flattened), with the path's fill rule. */
+function contoursOf(p, steps) {
+  steps = steps || 6;
+  const out = [];
+  let cur = null, x = 0, y = 0;
+  for (const c of p.toCmds()) {
+    const v = c[0];
+    if (v === 0) { cur = [c[1], c[2]]; out.push(cur); x = c[1]; y = c[2]; continue; }
+    if (!cur) continue;
+    if (v === 1) { cur.push(c[1], c[2]); x = c[1]; y = c[2]; }
+    else if (v === 2 || v === 3) { // quad or conic (approximated as quad: fine for coverage tests)
+      for (let i = 1; i <= steps; i++) { const t = i / steps, u = 1 - t; cur.push(u * u * x + 2 * u * t * c[1] + t * t * c[3], u * u * y + 2 * u * t * c[2] + t * t * c[4]); }
+      x = c[3]; y = c[4];
+    } else if (v === 4) {
+      for (let i = 1; i <= steps; i++) { const t = i / steps, u = 1 - t; cur.push(u * u * u * x + 3 * u * u * t * c[1] + 3 * u * t * t * c[3] + t * t * t * c[5], u * u * u * y + 3 * u * u * t * c[2] + 3 * u * t * t * c[4] + t * t * t * c[6]); }
+      x = c[5]; y = c[6];
+    }
+  }
+  return out;
+}
+/** Coverage of path p over rect r on an N×N grid (pixel centres), 1 = inside. */
+function rasterize(p, r, N) {
+  N = N || 48;
+  const img = new Uint8Array(N * N);
+  const W = r[2] - r[0], H = r[3] - r[1];
+  if (!(W > 0 && H > 0)) return img;
+  const evenodd = p.getFillType() === PK.FillType.EVENODD;
+  const polys = contoursOf(p, 4);
+  for (let j = 0; j < N; j++) {
+    const yy = r[1] + (j + 0.5) * H / N;
+    const xs = [];
+    for (const q of polys) {
+      const n = q.length / 2;
+      for (let i = 0; i < n; i++) {
+        const x1 = q[2 * i], y1 = q[2 * i + 1], k = (i + 1) % n, x2 = q[2 * k], y2 = q[2 * k + 1];
+        if ((y1 <= yy) !== (y2 <= yy)) xs.push([x1 + (yy - y1) * (x2 - x1) / (y2 - y1), y2 > y1 ? 1 : -1]);
+      }
+    }
+    if (!xs.length) continue;
+    xs.sort((a, b) => a[0] - b[0]);
+    let w = 0;
+    for (let t = 0; t < xs.length - 1; t++) {
+      w = evenodd ? w ^ 1 : w + xs[t][1];
+      if (!w) continue;
+      const a = Math.max(0, Math.ceil((xs[t][0] - r[0]) * N / W - 0.5)), b = Math.min(N - 1, Math.floor((xs[t + 1][0] - r[0]) * N / W - 0.5));
+      for (let i = a; i <= b; i++) img[j * N + i] = 1;
+    }
+  }
+  return img;
+}
+VS.rasterize = rasterize;
+/** Likeness of two texture rasters: both blurred a little, then the cosine of the two. 1 = same marks. */
+function iou(a, b) {
+  const N = Math.round(Math.sqrt(a.length));
+  const blur = img => { const o = new Float32Array(img.length); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let s = 0; for (let y = Math.max(0, j - 1); y <= Math.min(N - 1, j + 1); y++) for (let x = Math.max(0, i - 1); x <= Math.min(N - 1, i + 1); x++) s += img[y * N + x]; o[j * N + i] = s; } return o; };
+  const A = blur(a), B = blur(b);
+  let ab = 0, aa = 0, bb = 0;
+  for (let k = 0; k < A.length; k++) { ab += A[k] * B[k]; aa += A[k] * A[k]; bb += B[k] * B[k]; }
+  return aa && bb ? ab / Math.sqrt(aa * bb) : 0;
+}
+VS.iou = iou;
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+VS.hashStr = hashStr;
+/** Splits a tile into pieces (an outer contour with its holes), once per tile. */
+function tilePieces(tile) {
+  if (tile._pieces) return tile._pieces;
+  const cmds = tile.mask.toCmds();
+  const conts = [];
+  let cur = null;
+  for (const c of cmds) { if (c[0] === 0) { cur = [c]; conts.push(cur); } else if (cur) cur.push(c); }
+  const info = conts.map(cs => {
+    const q = PK.FromCmds(cs);
+    const pts = contoursOf(q, 3)[0] || [];
+    q.delete();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); y0 = Math.min(y0, pts[i + 1]); y1 = Math.max(y1, pts[i + 1]); }
+    return { cs, pts, b: [x0, y0, x1, y1], area: (x1 - x0) * (y1 - y0) };
+  });
+  const inside = (px, py, pts) => { let c = false; for (let i = 0, n = pts.length / 2, j = n - 1; i < n; j = i++) { const xi = pts[2 * i], yi = pts[2 * i + 1], xj = pts[2 * j], yj = pts[2 * j + 1]; if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c; } return c; };
+  // nesting depth by containment of the first point; even depth = outer piece
+  const parent = info.map(() => -1), depth = info.map(() => 0);
+  for (let i = 0; i < info.length; i++) {
+    const a = info[i]; if (!a.pts.length) continue;
+    let best = -1;
+    for (let j = 0; j < info.length; j++) {
+      if (i === j) continue; const b = info[j];
+      if (b.area <= a.area || a.b[0] < b.b[0] || a.b[2] > b.b[2] || a.b[1] < b.b[1] || a.b[3] > b.b[3]) continue;
+      if (inside(a.pts[0], a.pts[1], b.pts)) { depth[i]++; if (best < 0 || info[j].area < info[best].area) best = j; }
+    }
+    parent[i] = best;
+  }
+  const pieces = [];
+  const owner = info.map(() => -1);
+  info.forEach((a, i) => { if (depth[i] % 2 === 0) { owner[i] = pieces.length; pieces.push([i]); } });
+  info.forEach((a, i) => { if (depth[i] % 2 === 1 && parent[i] >= 0 && owner[parent[i]] >= 0) pieces[owner[parent[i]]].push(i); });
+  tile._pieces = { info, pieces };
+  return tile._pieces;
+}
+/** The tile with a share of its pieces left out (seeded). */
+function thinnedTile(tile, rnd, drop) {
+  const { info, pieces } = tilePieces(tile);
+  const cmds = [];
+  for (const pc of pieces) { if (rnd() < drop) continue; for (const i of pc) for (const c of info[i].cs) cmds.push(c); }
+  const m = cmds.length ? PK.FromCmds(cmds) : PK.NewPath();
+  m.setFillType(tile.mask.getFillType());
+  return { mask: m, w: tile.w, h: tile.h, side: tile.side };
+}
+/**
+ * Texture mask over rect r, varied by tex.variant.seed: quarter turn plus a small tilt, mirror,
+ * scale 0.85–1.15, a random window of the tile and 10–25 % of its pieces left out.
+ */
+function variantMask(tex, r) {
+  const rnd = mulberry32(tex.variant.seed);
+  const rot = Math.floor(rnd() * 4) * 90 + (rnd() - 0.5) * 16;
+  const fx = rnd() < 0.5 ? -1 : 1, fy = rnd() < 0.5 ? -1 : 1;
+  const sc = tex.scale * (0.85 + rnd() * 0.3);
+  const drop = 0.1 + rnd() * 0.15;
+  const cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, half = Math.hypot(r[2] - r[0], r[3] - r[1]) / 2 + 2;
+  const ox = cx - rnd() * tex.tile.w * sc, oy = cy - rnd() * tex.tile.h * sc;
+  const thin = thinnedTile(tex.tile, rnd, drop);
+  const p = tiledMask(thin, sc, ox, oy, [cx - half, cy - half, cx + half, cy + half]);
+  thin.mask.delete();
+  const a = rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const A = c * fx, B = s * fx, C = -s * fy, D = c * fy;
+  pkT(p, [A, B, C, D, cx - (A * cx + C * cy), cy - (B * cx + D * cy)]);
+  const rect = PK.NewPath(); rect.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+  const out = opR(p, rect, PK.PathOp.INTERSECT) || p; rect.delete();
+  return out;
+}
+VS.variantMask = variantMask;
+function maskFor(tex, r) { return tex.variant ? variantMask(tex, r) : tiledMask(tex.tile, tex.scale, tex.ox || 0, tex.oy || 0, r); }
+VS.maskFor = maskFor;
+
+
 /* ---------------- captions ---------------- */
 let FONTS = [];
 VS.setFonts = f => { FONTS = f.filter(Boolean); };
@@ -1147,7 +1283,9 @@ VS.layout = layout;
 
 /* ---------------- sheet ---------------- */
 function safeId(name, used) {
-  let id = String(name || 'item').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'item';
+  const TR = 'а:a б:b в:v г:h ґ:g д:d е:e є:ye ё:yo ж:zh з:z и:y і:i ї:yi й:y к:k л:l м:m н:n о:o п:p р:r с:s т:t у:u ф:f х:kh ц:ts ч:ch ш:sh щ:shch ы:y э:e ю:yu я:ya';
+  const map = safeId.map || (safeId.map = Object.fromEntries(TR.split(' ').map(x => x.split(':'))));
+  let id = String(name || 'item').replace(/[\u0400-\u04ff]/g, ch => { const l = ch.toLowerCase(), t = map[l] ?? ''; return ch === l ? t : t.charAt(0).toUpperCase() + t.slice(1); }).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'item';
   if (!/^[A-Za-z_]/.test(id)) id = '_' + id;
   let k = id, i = 2;
   while (used.has(k)) k = id + '_' + i++;
@@ -1357,7 +1495,8 @@ function buildSheet(entries, o, progress) {
     let mask = null;
     const area = outer || sil || clip;
     const mb = area ? boundsOf(area) : [c.fx, c.fy, c.fx + c.fw, c.fy + c.fh];
-    if (tex) mask = tiledMask(tex.tile, tex.scale, tex.ox || 0, tex.oy || 0, mb);
+    if (tex) mask = maskFor(tex, mb);
+    const look = mask && o.maskRaster ? rasterize(mask, mb, o.maskRaster) : null;
     let wide = null;
     // Colours that lie under other colours keep wide holes where they are hidden,
     // so no thin rim of them shows inside scratches of the colour on top.
@@ -1400,13 +1539,13 @@ function buildSheet(entries, o, progress) {
     if (o.captions && e.caption) {
       const cp = textPath(e.caption, c.capX, c.capY, c.capSize, c.w - (S.card ? 2 * S.pad * K : 0));
       if (cp) {
-        if (mask && o.cutCaptions) { const mm = tiledMask(tex.tile, tex.scale, tex.ox || 0, tex.oy || 0, boundsOf(cp)); cp.op(mm, PK.PathOp.DIFFERENCE); mm.delete(); }
+        if (mask && o.cutCaptions) { const mm = maskFor(tex, boundsOf(cp)); cp.op(mm, PK.PathOp.DIFFERENCE); mm.delete(); }
         body += emit(cp, o.capColor || '#1a1a1a', I, 0.05); cp.delete();
       }
     }
     for (const p of [mask, wide, clip, sil, outer, ring]) if (p) safeDelete(p);
     parts.push(`<g id="${gid}">${body}</g>`);
-    per.push({ id: e.id, gid, segs: segs - seg0 });
+    per.push({ id: e.id, gid, segs: segs - seg0, look });
     if (progress) progress(i + 1, entries.length);
   }
   // background: stage 2 style object, or the plain colour of stage 1
@@ -1420,6 +1559,49 @@ function buildSheet(entries, o, progress) {
   return { svg, report: { W: L.W, H: L.H, mp: L.mp, cols: L.cols, rows: L.rows, scale: L.scale, segs, paths, dropped, gradients, cutFail, bytes: svg.length, per } };
 }
 VS.buildSheet = buildSheet;
+
+
+/* ---------------- stage 3: one file per artwork ---------------- */
+/**
+ * One artwork as its own file. o.single: { keepStyle, captions, margin, minMP, maxMP };
+ * o.texture: { tile, rel } (tile width as a share of the artwork width).
+ * prior: rasters of texture masks already used; the seed is moved on while the new mask
+ * is too close to one of them (IoU over o.simLimit).
+ */
+function buildSingle(entry, o, prior, seedBase) {
+  const sg = o.single || {};
+  const st = sg.keepStyle === false ? {} : Object.assign({}, o.style || {});
+  st.header = null;
+  const vb = entry.prep.vb;
+  const q = Object.assign({}, o, {
+    style: st, cols: 1, captions: !!sg.captions, ratio: vb[2] / vb[3], margin: sg.margin ?? 60, gap: 0,
+    minMP: sg.minMP || 16, maxMP: sg.maxMP || 24, fit: true, centerLast: false,
+  });
+  let tex = null;
+  if (o.texture && o.texture.tile) {
+    const L = layout([entry.prep], q);
+    const c = L.cells[0];
+    tex = { tile: o.texture.tile, scale: c.fw * (o.texture.rel || 1) / o.texture.tile.w, ox: c.fx, oy: c.fy };
+  }
+  const limit = o.simLimit ?? 0.5, tries = o.simTries ?? 6;
+  let best = null;
+  for (let t = 0; t < (tex ? tries : 1); t++) {
+    const seed = (seedBase + Math.imul(t, 0x9E3779B1)) >>> 0;
+    const res = buildSheet([entry], Object.assign({}, q, {
+      texture: tex ? Object.assign({}, tex, { variant: { seed } }) : null, maskRaster: tex ? 40 : 0,
+    }));
+    const look = res.report.per[0] && res.report.per[0].look;
+    let sim = 0, with_ = -1;
+    if (look) prior.forEach((p, i) => { const v = iou(look, p.look); if (v > sim) { sim = v; with_ = i; } });
+    const cand = { svg: res.svg, report: res.report, seed: tex ? seed : 0, sim, simWith: with_, look, tries: t + 1 };
+    if (!best || sim < best.sim) best = cand;
+    if (sim <= limit) break;
+  }
+  if (best.look) prior.push({ id: entry.id, look: best.look });
+  delete best.report.per;
+  return best;
+}
+VS.buildSingle = buildSingle;
 
 /** Static checks against Adobe Stock vector rules on the final SVG text. */
 function audit(svg, rep) {

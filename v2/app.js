@@ -46,7 +46,7 @@ const state = { items: [], results: [], selected: new Set(), textures: [], style
 // look of the sheet: saved in styles and changed by the layout suggestions
 const STYLE_KEYS = ['hdOn', 'hdTitle', 'hdSub', 'hdSize', 'hdAlign', 'hdColor', 'hdSubColor', 'hdBand', 'hdBandColor', 'shape', 'radius', 'frOn', 'frW', 'frColor', 'shOn', 'shX', 'shY', 'shColor', 'cdOn', 'cdColor', 'cdPad', 'cdRadius', 'bgKind', 'bgC1', 'bgC2', 'bgDir', 'bgScale'];
 const LOOK_KEYS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'centerLast'].concat(STYLE_KEYS);
-const SETTINGS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix', 'styleSel'].concat(STYLE_KEYS);
+const SETTINGS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix', 'styleSel', 'sgStyle', 'sgCaptions', 'sgVary', 'sgSkipRed', 'sgCat', 'sgExt', 'sgWords', 'sgShutter'].concat(STYLE_KEYS);
 const val = id => { const e = $(id); return e.type === 'checkbox' ? e.checked : e.value; };
 function saveSettings() { const o = {}; SETTINGS.forEach(k => o[k] = val(k)); DB.put('kv', { k: 'settings', v: o }).catch(() => {}); }
 function setVals(o, keys) { keys.forEach(k => { const e = $(k); if (!e || o[k] === undefined) return; if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); }
@@ -621,6 +621,86 @@ $('suggestList').onclick = e => {
   $('styleSel').value = ''; saveSettings();
   build();
 };
+
+/* ---------------- single files, CSV and EPS script ---------------- */
+$('sgCat').innerHTML = VSMeta.CATEGORIES.map((c, i) => `<option value="${i + 1}"${i === 7 ? ' selected' : ''}>${i + 1}. ${esc(c)}</option>`).join('');
+async function singles() {
+  if (state.building) return;
+  if (!state.items.length) return toast('Набор пуст');
+  if (stillBusy()) { toast('Ещё идёт обработка, подожди немного'); queuePrepare(); return; }
+  let ready = readyItems();
+  const skipped = $('sgSkipRed').checked ? ready.filter(i => i.lic === 'red') : [];
+  if (skipped.length) ready = ready.filter(i => i.lic !== 'red');
+  if (!ready.length) return toast('Нет файлов для сборки');
+  state.building = true;
+  $('singles').disabled = true; $('build').disabled = true; $('sgProgress').style.width = '0';
+  $('sgInfo').textContent = 'Собираю ' + ready.length + ' файлов…'; $('sgWarn').innerHTML = '';
+  try {
+    const used = new Set();
+    const byId = new Map();
+    const entries = ready.map(i => { const stem = VSMeta.stem(i.caption || i.name, used); byId.set(i.id, { it: i, stem }); return { id: i.id, caption: i.caption, name: i.name, stem }; });
+    const o = options();
+    const keep = $('sgStyle').checked;
+    o.single = { keepStyle: keep, captions: $('sgCaptions').checked };
+    o.vary = $('sgVary').checked; o.simLimit = 0.5;
+    const r = await call({ type: 'singles', entries, options: o }, p => { $('sgProgress').style.width = (p * 100).toFixed(0) + '%'; });
+    $('sgInfo').textContent = 'Упаковываю архив…';
+    const st = keep ? o.style : {};
+    const ext = $('sgExt').value, extra = $('sgWords').value, category = +$('sgCat').value || 8;
+    const zip = new Zip();
+    const rows = [], jobs = [], fails = [], errors = [], rerolls = [], close = [], nonEn = [], yellow = [];
+    let total = 0;
+    for (const f of r.files) {
+      const { it, stem } = byId.get(f.id);
+      if (f.error) { errors.push(it.caption + ': ' + f.error); continue; }
+      await zip.add('files/' + stem + '.svg', f.svg);
+      total += f.bytes;
+      jobs.push([stem + '.svg', f.W, f.H, true]);
+      const meta = VSMeta.metadata({ caption: it.caption, colors: f.colors, categories: it.meta && it.meta.categories, texture: !!o.texture,
+        shape: st.shape, card: !!(st.card && st.card.on), frame: !!(st.frame && st.frame.on), shadow: !!(st.shadow && st.shadow.on), captioned: o.single.captions }, { extra, category });
+      rows.push({ file: stem + '.' + ext, eps: stem + '.eps', caption: it.caption, meta, source: it.meta, licCheck: it.note, seed: f.seed, sim: f.sim });
+      if (f.bad.length) fails.push(it.caption + ' (' + f.bad.join(', ') + ')');
+      if (f.tries > 1) rerolls.push(it.caption);
+      if (f.sim != null && f.sim > 0.5) close.push(it.caption);
+      if (!meta.english) nonEn.push(it.caption);
+      if (it.lic === 'yellow') yellow.push(it.caption);
+    }
+    if (!rows.length) throw new Error(errors[0] || 'ни один файл не собрался');
+    await zip.add('files/Convert-EPS10.jsx', epsScript(jobs));
+    for (const c of VSMeta.adobeCsv(rows)) await zip.add(c.name, c.text);
+    if ($('sgShutter').checked) await zip.add('Shutterstock.csv', VSMeta.shutterCsv(rows.map(x => Object.assign({}, x, { file: x.eps }))));
+    await zip.add('attribution.csv', VSMeta.attributionCsv(rows));
+    await zip.add('README.txt', [
+      'Vector Studio 2: отдельные файлы',
+      '',
+      'files/ - по одному SVG на работу. Adobe Stock принимает их напрямую.',
+      'AdobeStock.csv - названия, 50 ключевых слов и категория; имена файлов ' + (ext === 'eps' ? '.eps' : '.svg') + '. Загрузи CSV в Adobe Stock Contributor после загрузки файлов.',
+      $('sgShutter').checked ? 'Shutterstock.csv - описание и ключевые слова для EPS.' : '',
+      'attribution.csv - источник, автор и лицензия каждого файла, номер текстуры (seed) и её похожесть на соседей.',
+      '',
+      'EPS 10: открой Illustrator, Файл - Сценарии - Другой сценарий, выбери files/Convert-EPS10.jsx.',
+      'Скрипт откроет каждый SVG, сохранит EPS 10 рядом, проверит EPS на растр и размер и запишет отчёт EPS10-report в ту же папку.',
+      'Уже готовые EPS он не трогает.',
+    ].filter(x => x !== null).join('\r\n'));
+    const blob = zip.blob();
+    const name = ($('fileName').value.trim() || 'vector-set').replace(/[^\w.-]+/g, '-').replace(/\.(svg|zip)$/i, '') + '-files.zip';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    $('sgInfo').textContent = `${rows.length} файлов · SVG ${(total / 1048576).toFixed(1)} МБ, архив ${(blob.size / 1048576).toFixed(1)} МБ · ${(r.ms / 1000).toFixed(1)} с`;
+    const w = [];
+    if (errors.length) w.push(['bad', 'Не собрались: ' + errors.join('; ')]);
+    if (fails.length) w.push(['bad', 'Не прошли проверку Adobe: ' + fails.join('; ')]);
+    if (skipped.length) w.push(['', 'Пропущены из-за красной лицензии: ' + skipped.map(i => i.caption).join(', ')]);
+    if (yellow.length) w.push(['', 'Жёлтая лицензия, проверь атрибуцию в attribution.csv: ' + yellow.join(', ')]);
+    if (nonEn.length) w.push(['bad', 'Подписи не на английском, названия в CSV получились транслитом. Поправь подписи в наборе: ' + nonEn.join(', ')]);
+    if (close.length) w.push(['bad', 'Текстура всё равно похожа на соседние файлы: ' + close.join(', ')]);
+    else if (rerolls.length) w.push(['', 'Текстура была слишком похожей и подобрана заново: ' + rerolls.length + ' шт.']);
+    $('sgWarn').innerHTML = w.map(([c, t]) => `<div class="${c}">${esc(t)}</div>`).join('');
+  } catch (e) { $('sgInfo').textContent = ''; toast('Не собралось: ' + e.message, 6000); }
+  finally { state.building = false; $('singles').disabled = false; $('build').disabled = false; }
+}
+$('singles').onclick = singles;
 
 /* ---------------- events ---------------- */
 $('wmFind').onclick = scan;
