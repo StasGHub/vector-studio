@@ -1080,7 +1080,7 @@ function styleDims(p) {
   const sh = st.shadow && st.shadow.on ? Math.max(Math.abs(+st.shadow.dx || 0), Math.abs(+st.shadow.dy || 0)) : 0;
   const h = st.header || {};
   const title = h.on ? String(h.title || '').trim() : '', sub = h.on ? String(h.sub || '').trim() : '';
-  const tS = h.size || 130, sS = h.subSize || 56;
+  const tS = h.size || 180, sS = h.subSize || 76;
   const headH = (title ? tS * 1.2 : 0) + (sub ? sS * 1.45 : 0) + (title && h.band === 'line' ? 30 : 0);
   return { st, shape, square, fr, card, pad, sh, inset: pad + fr + (card ? 0 : sh), head: (title || sub) ? { title, sub, tS, sS, headH, band: h.band || 'none', align: h.align || 'center' } : null };
 }

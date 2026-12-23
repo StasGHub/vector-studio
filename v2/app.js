@@ -443,7 +443,7 @@ function options(v) {
     gradients: !!v.gradients, dec: n(v.dec, 1), minArea: n(v.minArea, 0.5),
     texture: tex ? { id: tex, size: n(v.texSize, 1) || 1, rotate: n(v.texRot, 0) } : null,
     style: {
-      header: { on: !!v.hdOn, title: v.hdTitle, sub: v.hdSub, size: n(v.hdSize, 130), subSize: Math.round(n(v.hdSize, 130) * 0.43), align: v.hdAlign, color: v.hdColor, subColor: v.hdSubColor, band: v.hdBand, bandColor: v.hdBandColor },
+      header: { on: !!v.hdOn, title: v.hdTitle, sub: v.hdSub, size: n(v.hdSize, 180), subSize: Math.round(n(v.hdSize, 180) * 0.42), align: v.hdAlign, color: v.hdColor, subColor: v.hdSubColor, band: v.hdBand, bandColor: v.hdBandColor },
       shape: v.shape, radius: n(v.radius, 30),
       frame: { on: !!v.frOn, width: n(v.frW, 12), color: v.frColor },
       shadow: { on: !!v.shOn, dx: n(v.shX, 10), dy: n(v.shY, 12), color: v.shColor },
@@ -565,7 +565,7 @@ const mix = (a, b, t) => { const A = h2a(a), B = h2a(b); return a2h(A.map((v, i)
 const hue = h => { const [r, g, b] = h2a(h).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (x * 60 + 360) % 360; };
 function accents(pal) {
   const c = (pal || []).filter(p => p.sat > 0.45 && p.lum > 0.12 && p.lum < 0.75).map(p => full(p.hex));
-  const a1 = c[0] || '#e63946';
+  const a1 = c[0] ? mix(c[0], '#000000', 0.08) : '#e63946';
   const a2 = c.find(h => { const d = Math.abs(hue(h) - hue(a1)); return Math.min(d, 360 - d) > 60; }) || '#1d3557';
   return [a1, a2];
 }
