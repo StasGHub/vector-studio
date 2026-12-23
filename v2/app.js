@@ -747,7 +747,7 @@ async function suggest() {
   const cur = getVals(SETTINGS);
   for (let i = 0; i < list.length; i++) {
     const o = options(Object.assign({}, cur, list[i].v));
-    o.texture = null; o.dec = 0; o.minArea = 4;
+    o.texture = null; o.dec = 0; o.minArea = 4; o.preview = true;
     try {
       const r = await call({ type: 'build', entries: ready.map(x => ({ id: x.id, caption: x.caption, name: x.name, ov: ovOf(x) })), options: o });
       if (run !== suggestRun) return;

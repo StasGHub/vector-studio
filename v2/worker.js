@@ -47,9 +47,13 @@ function prepFor(e, o, ratioFor) {
   const shape = ov.shape || (o.style && o.style.shape) || 'rect';
   const R = ratioFor(shape);
   const radius = 0;
-  const key = keyOf(e.id, o.gradients) + '|s' + R.toFixed(3) + '|' + VS.normShape(shape);
+  // rectangles with or without rounded corners share one re-proportioned copy
+  const sid = ['rect', 'round', 'square', 'soft', 'squircle'].includes(VS.normShape(shape)) ? 'rect' : VS.normShape(shape);
+  const key = keyOf(e.id, o.gradients) + '|s' + R.toFixed(3) + '|' + sid;
   if (!cache.has(key)) {
-    const p = VS.prepare(srcs.get(e.id), { gradients: !!o.gradients, smart: { ratio: R, shape, radius } });
+    // quick previews do not wait for the smart fit: the plain artwork is stretched instead
+    if (o.preview) return base;
+    const p = VS.prepare(srcs.get(e.id), { gradients: !!o.gradients, smart: { ratio: R, shape: sid, radius } });
     p.focus = base.focus;
     cache.set(key, p);
   }
