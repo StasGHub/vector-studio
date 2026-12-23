@@ -341,7 +341,7 @@ async function compareRender(orig, processed, vb) {
   try {
     const W = 160, H = Math.max(8, Math.round(160 * vb[3] / vb[2]));
     // render the original through its viewBox at the same size
-    const fixed = orig.replace(/<svg\b([^>]*)>/i, (m, a) => '<svg' + a.replace(/\s(width|height|preserveAspectRatio)\s*=\s*("[^"]*"|'[^']*')/gi, '') + ` width="${W}" height="${H}" preserveAspectRatio="none">`);
+    const fixed = orig.replace(/<svg\b([^>]*?)(\/?)>/i, (m, a, sl) => '<svg' + a.replace(/\s(width|height|preserveAspectRatio|viewBox)\s*=\s*("[^"]*"|'[^']*')/gi, '') + ` width="${W}" height="${H}" viewBox="${vb.join(' ')}" preserveAspectRatio="none"${sl}>`);
     const [a, b] = await Promise.all([loadImg(fixed), loadImg(processed)]);
     if (!a || !b) return null;
     const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H); return x.getImageData(0, 0, W, H).data; };
