@@ -1046,13 +1046,13 @@ function measure(text, size) {
   }
   return w;
 }
-/** Outlined caption centred on cx with baseline y; shrinks to fit maxW. */
-function captionPath(text, cx, y, size, maxW) {
+/** Outlined text with baseline y, centred on x (or starting at x when align is 'left'); shrinks to fit maxW. */
+function textPath(text, cx, y, size, maxW, align) {
   text = (text || '').trim();
   if (!text || !FONTS.length) return null;
   let w = measure(text, size);
   if (maxW && w > maxW) { size *= maxW / w; w = maxW; }
-  let x = cx - w / 2, prev = null, d = '';
+  let x = align === 'left' ? cx : cx - w / 2, prev = null, d = '';
   for (const ch of text) {
     const r = glyphFor(ch); if (!r) continue;
     if (prev && prev.f === r.f) x += r.f.getKerningValue(prev.g, r.g) * size / r.f.unitsPerEm;
@@ -1065,25 +1065,49 @@ function captionPath(text, cx, y, size, maxW) {
   p.simplify();
   return p;
 }
-VS.captionPath = captionPath; VS.measureText = measure;
+const captionPath = textPath;
+VS.captionPath = textPath; VS.textPath = textPath; VS.measureText = measure;
 
 /* ---------------- layout ---------------- */
+/** Numbers of the style that decide the geometry (all in base px, at cell width 600). */
+function styleDims(p) {
+  const st = p.style || {};
+  const shape = st.shape || 'rect';
+  const square = shape === 'circle' || shape === 'square';
+  const fr = st.frame && st.frame.on ? Math.max(0, +st.frame.width || 0) : 0;
+  const card = !!(st.card && st.card.on);
+  const pad = card ? Math.max(0, st.card.pad ?? 24) : 0;
+  const sh = st.shadow && st.shadow.on ? Math.max(Math.abs(+st.shadow.dx || 0), Math.abs(+st.shadow.dy || 0)) : 0;
+  const h = st.header || {};
+  const title = h.on ? String(h.title || '').trim() : '', sub = h.on ? String(h.sub || '').trim() : '';
+  const tS = h.size || 130, sS = h.subSize || 56;
+  const headH = (title ? tS * 1.2 : 0) + (sub ? sS * 1.45 : 0) + (title && h.band === 'line' ? 30 : 0);
+  return { st, shape, square, fr, card, pad, sh, inset: pad + fr + (card ? 0 : sh), head: (title || sub) ? { title, sub, tS, sS, headH, band: h.band || 'none', align: h.align || 'center' } : null };
+}
 /**
  * items: [{vb:[x,y,w,h]}]. Returns sheet size and a cell per item.
- * p: {cols, cellW, ratio, gap, margin, captions, capSize, capGap, centerLast, fit, minMP, maxMP}
+ * p: {cols, cellW, ratio, gap, margin, captions, capSize, capGap, centerLast, fit, minMP, maxMP, style}
  */
 function layout(items, p) {
   const n = items.length;
-  const ratio = p.ratio || 1.5;
-  let cols = p.cols > 0 ? p.cols : Math.max(1, Math.round(Math.sqrt(n * 1.1)));
+  const S = styleDims(p);
+  const ratio = S.square ? 1 : (p.ratio || 1.5);
+  let cols = p.cols > 0 ? p.cols : Math.max(1, Math.round(Math.sqrt(n * 1.1 * (S.square ? 1.5 : 1))));
   cols = Math.min(cols, Math.max(1, n));
   const rows = Math.max(1, Math.ceil(n / cols));
   const base = { cellW: p.cellW || 600, gap: p.gap ?? 60, margin: p.margin ?? 120, capSize: p.capSize || 40, capGap: p.capGap ?? 18 };
   const dims = k => {
     const cw = base.cellW * k, bh = cw / ratio, gap = base.gap * k, m = base.margin * k;
     const capH = p.captions ? (base.capGap + base.capSize * 1.15) * k : 0;
-    const ch = bh + capH;
-    return { k, cw, bh, gap, m, capH, ch, W: 2 * m + cols * cw + (cols - 1) * gap, H: 2 * m + rows * ch + (rows - 1) * gap };
+    const ch = bh + capH + (S.card ? S.pad * k : 0);
+    let top = m, head = null;
+    if (S.head) {
+      const hh = S.head.headH * k;
+      if (S.head.band === 'band') { const bp = Math.max(m * 0.55, 30 * k); head = { y0: 0, y1: hh + 2 * bp, ty: bp }; top = head.y1 + m * 0.75; }
+      else { head = { y0: m, y1: m + hh, ty: m }; top = m + hh + Math.max(gap * 1.3, 50 * k); }
+    }
+    const W = 2 * m + cols * cw + (cols - 1) * gap;
+    return { k, cw, bh, gap, m, capH, ch, top, head, W, H: top + rows * ch + (rows - 1) * gap + m };
   };
   let d = dims(1);
   const mp = d.W * d.H / 1e6;
@@ -1091,23 +1115,33 @@ function layout(items, p) {
     const lo = p.minMP || 16, hi = p.maxMP || 60;
     if (mp < lo) d = dims(Math.sqrt(lo / mp));
     else if (mp > hi) d = dims(Math.sqrt(hi / mp));
+    // the header does not scale with the square root exactly: correct once more
+    const mp2 = d.W * d.H / 1e6;
+    if (mp2 < lo || mp2 > hi) d = dims(d.k * Math.sqrt((mp2 < lo ? lo : hi) / mp2));
   }
   // round the artboard to whole pixels
   const W = Math.ceil(d.W), H = Math.ceil(d.H);
   const cells = [];
+  const ins = S.inset * d.k;
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / cols), c = i % cols;
     const inRow = r === rows - 1 ? n - r * cols : cols;
     const shift = p.centerLast !== false && inRow < cols ? (cols - inRow) * (d.cw + d.gap) / 2 : 0;
-    const x = d.m + c * (d.cw + d.gap) + shift, y = d.m + r * (d.ch + d.gap);
+    const x = d.m + c * (d.cw + d.gap) + shift, y = d.top + r * (d.ch + d.gap);
     const vb = items[i].vb;
-    const k = Math.min(d.cw / vb[2], d.bh / vb[3]);
+    const bx = x + ins, by = y + ins, bw = Math.max(1, d.cw - 2 * ins), bb = Math.max(1, d.bh - 2 * ins);
+    let k, clipBox = null;
+    if (S.square) {
+      const D = Math.min(bw, bb);
+      k = Math.max(D / vb[2], D / vb[3]);
+      clipBox = [bx + (bw - D) / 2, by + (bb - D) / 2, D, D];
+    } else k = Math.min(bw / vb[2], bb / vb[3]);
     const fw = vb[2] * k, fh = vb[3] * k;
-    const fx = x + (d.cw - fw) / 2, fy = y + (d.bh - fh) / 2;
-    cells.push({ x, y, w: d.cw, h: d.bh, fx, fy, fw, fh, k, m: [k, 0, 0, k, fx - vb[0] * k, fy - vb[1] * k],
+    const fx = bx + (bw - fw) / 2, fy = by + (bb - fh) / 2;
+    cells.push({ x, y, w: d.cw, h: d.bh, ch: d.ch, fx, fy, fw, fh, k, clipBox, m: [k, 0, 0, k, fx - vb[0] * k, fy - vb[1] * k],
       capX: x + d.cw / 2, capY: y + d.bh + d.capH * 0.78, capSize: base.capSize * d.k });
   }
-  return { W, H, cols, rows, scale: d.k, cells, mp: W * H / 1e6 };
+  return { W, H, cols, rows, scale: d.k, cells, mp: W * H / 1e6, head: d.head, margin: d.m, style: S };
 }
 VS.layout = layout;
 
@@ -1137,29 +1171,194 @@ function gradDef(g, P, id, doc) {
   const stops = g.stops.map(st => `<stop offset="${+st.o.toFixed(4)}" stop-color="${toHex(st.c)}"/>`).join('');
   return `<${node.tag} id="${id}" ${a}>${stops}</${node.tag}>`;
 }
+/* ---------------- style pieces (all plain filled shapes: no strokes, no transparency) ---------------- */
+const KAPPA = 0.5522847498;
+function roundRect(x, y, w, h, r) {
+  const p = PK.NewPath();
+  r = Math.max(0, Math.min(r || 0, w / 2, h / 2));
+  if (r <= 0.01) { p.rect(x, y, w, h); return p; }
+  const k = KAPPA * r;
+  p.moveTo(x + r, y); p.lineTo(x + w - r, y);
+  p.cubicTo(x + w - r + k, y, x + w, y + r - k, x + w, y + r); p.lineTo(x + w, y + h - r);
+  p.cubicTo(x + w, y + h - r + k, x + w - r + k, y + h, x + w - r, y + h); p.lineTo(x + r, y + h);
+  p.cubicTo(x + r - k, y + h, x, y + h - r + k, x, y + h - r); p.lineTo(x, y + r);
+  p.cubicTo(x, y + r - k, x + r - k, y, x + r, y);
+  p.close();
+  return p;
+}
+VS.roundRect = roundRect;
+/** Outline of the whole artwork in its own units (cached on the prepared item). */
+function silOf(prep) {
+  if (!prep.sil || prep.sil.isDeleted?.()) prep.sil = unionAll(prep.groups.map(g => g.path.copy()));
+  return prep.sil;
+}
+VS.silOf = silOf;
+/** Main colours of a set, biggest and most saturated first: used to suggest bright styles. */
+function palette(preps) {
+  const acc = new Map();
+  for (const p of preps) {
+    if (!p._areas) {
+      const tot = p.vb[2] * p.vb[3] || 1;
+      p._areas = p.groups.filter(g => g.hex).map(g => ({ hex: g.hex, a: areaOf(g.vis || g.path) / tot }));
+    }
+    for (const { hex, a } of p._areas) acc.set(hex, (acc.get(hex) || 0) + a);
+  }
+  const out = [];
+  for (const [hex, a] of acc) {
+    const c = parseColor(hex); if (!c) continue;
+    const mx = Math.max(c.r, c.g, c.b) / 255, mn = Math.min(c.r, c.g, c.b) / 255;
+    const sat = mx ? (mx - mn) / mx : 0;
+    out.push({ hex, a, sat, lum: luminance(c) });
+  }
+  out.sort((x, y) => y.a * (0.25 + y.sat) - x.a * (0.25 + x.sat));
+  return out.slice(0, 12);
+}
+VS.palette = palette;
+/** The path pulled in by e on every side: neighbours drawn up to it overlap a little, so no hairline seam shows. */
+function shrunk(p, e) {
+  const s = p.copy();
+  s.stroke({ width: 2 * e, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.BUTT });
+  s.setFillType(PK.FillType.WINDING);
+  const r = opNew(p, s, PK.PathOp.DIFFERENCE); s.delete();
+  return r || p.copy();
+}
+function translated(p, dx, dy) { const q = p.copy(); q.transform(1, 0, dx, 0, 1, dy, 0, 0, 1); return q; }
+/** Background: solid, opaque two-colour gradient or a flat pattern, one named group. */
+function background(L, bg, S, defs, dec) {
+  if (!bg || !bg.kind || bg.kind === 'none') return '';
+  const W = L.W, H = L.H, c1 = bg.color || '#ffffff', c2 = bg.color2 || '#e8e8e8';
+  if (bg.kind === 'solid') return `<g id="background"><rect width="${W}" height="${H}" fill="${c1}"/></g>`;
+  if (bg.kind === 'gradient') {
+    const diag = bg.dir === 'diag';
+    defs.push(`<linearGradient id="bgGrad" x1="0" y1="0" x2="${diag ? 1 : 0}" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient>`);
+    return `<g id="background"><rect width="${W}" height="${H}" fill="url(#bgGrad)"/></g>`;
+  }
+  const s = 60 * S * (bg.scale || 1);
+  let d = '';
+  if (bg.kind === 'dots') {
+    const r = s * 0.15, k = KAPPA * r, q = Math.pow(10, dec), R = v => Math.round(v * q) / q;
+    const parts = [];
+    for (let j = 0, y = s / 2; y + r < H; j++, y += s * 0.866) {
+      for (let x = s / 2 + (j % 2 ? s / 2 : 0); x + r < W; x += s) {
+        const X = R(x - r), Y = R(y);
+        parts.push(`M${X} ${Y}c0 ${fmt(-k, dec)} ${fmt(r - k, dec)} ${fmt(-r, dec)} ${fmt(r, dec)} ${fmt(-r, dec)}s${fmt(r, dec)} ${fmt(r - k, dec)} ${fmt(r, dec)} ${fmt(r, dec)}s${fmt(k - r, dec)} ${fmt(r, dec)} ${fmt(-r, dec)} ${fmt(r, dec)}s${fmt(-r, dec)} ${fmt(k - r, dec)} ${fmt(-r, dec)} ${fmt(-r, dec)}z`);
+      }
+    }
+    d = parts.join('');
+  } else {
+    const p = PK.NewPath();
+    if (bg.kind === 'stripes') {
+      const w = s * 0.36;
+      for (let t = -H; t < W + s; t += s) { p.moveTo(t, 0); p.lineTo(t + w, 0); p.lineTo(t + w + H, H); p.lineTo(t + H, H); p.close(); }
+    } else if (bg.kind === 'grid') {
+      const w = Math.max(1, s * 0.06);
+      for (let y = s; y < H; y += s) p.rect(0, y - w / 2, W, w);
+      for (let x = s; x < W; x += s) p.rect(x - w / 2, 0, w, H);
+    }
+    p.setFillType(PK.FillType.WINDING);
+    const box = PK.NewPath(); box.rect(0, 0, W, H);
+    const r = opR(p, box, PK.PathOp.INTERSECT) || p;
+    box.delete();
+    d = serialize(r, I, dec, 0).d; r.delete();
+  }
+  return `<g id="background"><rect width="${W}" height="${H}" fill="${c1}"/>` + (d ? `<path fill="${c2}" fill-rule="evenodd" d="${d}"/>` : '') + `</g>`;
+}
+/** Sheet title and subtitle in curves, with an optional band or accent line. */
+function header(L, o, count, dec) {
+  const H = L.head, S = L.style.head, h = (o.style && o.style.header) || {};
+  if (!H || !S) return { svg: '', segs: 0 };
+  const k = L.scale, m = L.margin, W = L.W;
+  const fill = s => String(s).replace(/\{n\}/g, count);
+  const left = S.align === 'left';
+  const x = left ? m : W / 2, maxW = W - 2 * m;
+  let y = H.ty, body = '', segs = 0;
+  if (S.band === 'band') body += `<rect width="${W}" height="${Math.ceil(H.y1)}" fill="${h.bandColor || '#1d3557'}"/>`;
+  const put = (text, size, color) => {
+    const p = textPath(fill(text), x, y + size * 0.95, size, maxW, left ? 'left' : 'center');
+    y += size * 1.2;
+    if (!p) return null;
+    const b = boundsOf(p);
+    const r = serialize(p, I, dec, 0.05); p.delete();
+    if (r.d) { body += `<path fill="${color}" fill-rule="evenodd" d="${r.d}"/>`; segs += r.segs; }
+    return b;
+  };
+  let tb = null;
+  if (S.title) tb = put(S.title, S.tS * k, h.color || '#1a1a1a');
+  if (S.title && S.band === 'line') {
+    const lw = Math.max(120 * k, tb ? (tb[2] - tb[0]) * 0.35 : 0), lh = 8 * k;
+    const lx = left ? x : W / 2 - lw / 2;
+    body += `<rect x="${fmt(lx, dec)}" y="${fmt(y + 6 * k, dec)}" width="${fmt(lw, dec)}" height="${fmt(lh, dec)}" fill="${h.bandColor || '#e63946'}"/>`;
+    y += 30 * k;
+  }
+  if (S.sub) { y += S.sS * k * 0.12; put(S.sub, S.sS * k, h.subColor || h.color || '#555555'); }
+  return { svg: `<g id="header">${body}</g>`, segs };
+}
 /**
  * Build one sheet.
  * entries: [{id, caption, prep}] (prep from prepare)
- * o: layout params + {dec, minArea, bg, capColor, texture:{tile, scale, ox, oy}, cutCaptions}
+ * o: layout params + {dec, minArea, bg, capColor, texture:{tile, scale, ox, oy}, cutCaptions, style}
  * Returns {svg, report}
  */
 function buildSheet(entries, o, progress) {
   const L = layout(entries.map(e => e.prep), o);
   const dec = o.dec ?? 1, minArea = o.minArea ?? 0.5;
-  const used = new Set();
+  const used = new Set(['background', 'header']);
   const defs = [];
   const parts = [];
   let segs = 0, paths = 0, dropped = 0, gradCount = 0, cutFail = 0;
   GRID = 0.01;
   const per = [];
   const tex = o.texture && o.texture.tile ? o.texture : null;
+  const S = L.style, st = S.st, K = L.scale;
+  const frameOn = S.fr > 0, shadowOn = S.sh > 0 || !!(st.shadow && st.shadow.on);
+  const SEAM = 0.6; // px of overlap between touching style pieces and the artwork
+  const sdx = shadowOn ? (+st.shadow.dx || 0) * K : 0, sdy = shadowOn ? (+st.shadow.dy || 0) * K : 0;
+  const emit = (p, fill, m, area) => {
+    const r = serialize(p, m || I, dec, area ?? minArea);
+    dropped += r.dropped;
+    if (!r.d) return '';
+    segs += r.segs; paths++;
+    return `<path fill="${fill}" fill-rule="evenodd" d="${r.d}"/>`;
+  };
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i], c = L.cells[i];
     const gid = safeId(e.caption || e.name || e.id, used);
+    const seg0 = segs;
     let body = '';
+    // crop shape
+    let clip = null;
+    if (S.shape === 'rounded') clip = roundRect(c.fx, c.fy, c.fw, c.fh, (st.radius ?? 36) * K);
+    else if (S.shape === 'square' && c.clipBox) clip = roundRect(c.clipBox[0], c.clipBox[1], c.clipBox[2], c.clipBox[3], (st.radius ?? 0) * K);
+    else if (S.shape === 'circle' && c.clipBox) clip = roundRect(c.clipBox[0], c.clipBox[1], c.clipBox[2], c.clipBox[3], c.clipBox[2] / 2);
+    // outline of what is shown, for the frame and the shadow
+    let sil = null, outer = null, ring = null;
+    if (frameOn || (shadowOn && !S.card)) {
+      if (clip && S.shape !== 'rounded') sil = clip.copy();
+      else { sil = silOf(e.prep).copy(); pkT(sil, c.m); if (clip) sil = opR(sil, clip, PK.PathOp.INTERSECT) || sil; }
+      if (frameOn) {
+        const st2 = sil.copy();
+        st2.stroke({ width: 2 * S.fr * K, join: S.shape === 'rect' ? PK.StrokeJoin.MITER : PK.StrokeJoin.ROUND, cap: PK.StrokeCap.BUTT, miter_limit: 4 });
+        st2.setFillType(PK.FillType.WINDING);
+        outer = opNew(st2, sil, PK.PathOp.UNION); st2.delete();
+        if (outer) { const inner = shrunk(sil, SEAM); ring = opNew(outer, inner, PK.PathOp.DIFFERENCE); inner.delete(); }
+      }
+    }
+    // card and its shadow
+    if (S.card) {
+      const cardP = roundRect(c.x, c.y, c.w, c.ch, (st.card.radius ?? 24) * K);
+      if (shadowOn) { const sp = translated(cardP, sdx, sdy), inner = shrunk(cardP, SEAM); const t = opR(sp, inner, PK.PathOp.DIFFERENCE); inner.delete(); if (t) body += emit(t, st.shadow.color || '#1a1a1a'); (t || sp).delete(); }
+      body += emit(cardP, st.card.color || '#ffffff'); cardP.delete();
+    } else if (shadowOn && sil) {
+      const base = outer || sil;
+      const sp = translated(base, sdx, sdy), inner = shrunk(base, SEAM); const t = opR(sp, inner, PK.PathOp.DIFFERENCE); inner.delete();
+      if (t) body += emit(t, st.shadow.color || '#1a1a1a'); (t || sp).delete();
+    }
+    // texture mask over the shown part
     let mask = null;
-    if (tex) mask = tiledMask(tex.tile, tex.scale, tex.ox || 0, tex.oy || 0, [c.fx, c.fy, c.fx + c.fw, c.fy + c.fh]);
-    let iseg = 0, wide = null;
+    const area = outer || sil || clip;
+    const mb = area ? boundsOf(area) : [c.fx, c.fy, c.fx + c.fw, c.fy + c.fh];
+    if (tex) mask = tiledMask(tex.tile, tex.scale, tex.ox || 0, tex.oy || 0, mb);
+    let wide = null;
     // Colours that lie under other colours keep wide holes where they are hidden,
     // so no thin rim of them shows inside scratches of the colour on top.
     if (mask && e.prep.groups.some(g => g.vis)) {
@@ -1170,12 +1369,16 @@ function buildSheet(entries, o, progress) {
     }
     for (let gi = 0; gi < e.prep.groups.length; gi++) {
       const g = e.prep.groups[gi];
-      let res;
+      let q = null;
+      if (mask || clip) {
+        q = g.path.copy(); pkT(q, c.m);
+        if (clip) { const t = opR(q, clip, PK.PathOp.INTERSECT); if (t) q = t; else cutFail++; }
+      }
       if (mask) {
-        let q = g.path.copy(); pkT(q, c.m);
         let done = false;
         if (g.vis && wide) {
           let q2 = q.copy(), v = g.vis.copy(); pkT(v, c.m);
+          if (clip) v = opR(v, clip, PK.PathOp.INTERSECT) || v;
           let t;
           if ((t = opR(q2, wide, PK.PathOp.DIFFERENCE))) { q2 = t;
             if ((t = opR(v, mask, PK.PathOp.DIFFERENCE))) { v = t;
@@ -1184,33 +1387,37 @@ function buildSheet(entries, o, progress) {
           v.delete();
         }
         if (!done) { const t = opR(q, mask, PK.PathOp.DIFFERENCE); if (t) q = t; else cutFail++; }
-        res = serialize(q, I, dec, minArea); q.delete();
-      } else res = serialize(g.path, c.m, dec, minArea);
-      dropped += res.dropped;
-      if (!res.d) continue;
+      }
       let fill = g.hex;
       if (g.grad) { const id = 'gr' + (++gradCount); defs.push(gradDef(g.grad, c.m, id)); fill = `url(#${id})`; }
-      body += `<path fill="${fill}" fill-rule="evenodd" d="${res.d}"/>`;
-      segs += res.segs; iseg += res.segs; paths++;
+      body += q ? emit(q, fill) : emit(g.path, fill, c.m);
+      if (q) q.delete();
+    }
+    if (ring) {
+      if (mask) { const t = opR(ring, mask, PK.PathOp.DIFFERENCE); if (t) ring = t; else cutFail++; }
+      body += emit(ring, st.frame.color || '#ffffff');
     }
     if (o.captions && e.caption) {
-      const cp = captionPath(e.caption, c.capX, c.capY, c.capSize, c.w);
+      const cp = textPath(e.caption, c.capX, c.capY, c.capSize, c.w - (S.card ? 2 * S.pad * K : 0));
       if (cp) {
         if (mask && o.cutCaptions) { const mm = tiledMask(tex.tile, tex.scale, tex.ox || 0, tex.oy || 0, boundsOf(cp)); cp.op(mm, PK.PathOp.DIFFERENCE); mm.delete(); }
-        const r = serialize(cp, I, dec, 0.05); cp.delete();
-        if (r.d) { body += `<path fill="${o.capColor || '#1a1a1a'}" fill-rule="evenodd" d="${r.d}"/>`; segs += r.segs; iseg += r.segs; paths++; }
+        body += emit(cp, o.capColor || '#1a1a1a', I, 0.05); cp.delete();
       }
     }
-    if (mask) mask.delete();
-    if (wide) wide.delete();
+    for (const p of [mask, wide, clip, sil, outer, ring]) if (p) safeDelete(p);
     parts.push(`<g id="${gid}">${body}</g>`);
-    per.push({ id: e.id, gid, segs: iseg });
+    per.push({ id: e.id, gid, segs: segs - seg0 });
     if (progress) progress(i + 1, entries.length);
   }
-  const bg = o.bg && o.bg !== 'none' ? `<rect id="background" width="${L.W}" height="${L.H}" fill="${o.bg}"/>` : '';
+  // background: stage 2 style object, or the plain colour of stage 1
+  const bgStyle = st.bg && st.bg.kind ? st.bg : (o.bg && o.bg !== 'none' ? { kind: 'solid', color: o.bg } : null);
+  const bg = background(L, bgStyle, K, defs, dec);
+  const hd = header(L, o, entries.length, dec);
+  segs += hd.segs;
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}">` +
-    (defs.length ? `<defs>${defs.join('')}</defs>` : '') + bg + parts.join('\n') + `</svg>\n`;
-  return { svg, report: { W: L.W, H: L.H, mp: L.mp, cols: L.cols, rows: L.rows, scale: L.scale, segs, paths, dropped, gradients: gradCount, cutFail, bytes: svg.length, per } };
+    (defs.length ? `<defs>${defs.join('')}</defs>` : '') + bg + hd.svg + parts.join('\n') + `</svg>\n`;
+  const gradients = gradCount + (bgStyle && bgStyle.kind === 'gradient' ? 1 : 0);
+  return { svg, report: { W: L.W, H: L.H, mp: L.mp, cols: L.cols, rows: L.rows, scale: L.scale, segs, paths, dropped, gradients, cutFail, bytes: svg.length, per } };
 }
 VS.buildSheet = buildSheet;
 

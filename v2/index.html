@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vector Studio 2 — этап 1</title>
+<title>Vector Studio 2</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 1 · пачка и чистый SVG</span></div>
+  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 2 · оформление и стили</span></div>
   <nav class="steps">
-    <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Текстура</span><span>5 Проверка</span>
+    <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Оформление</span><span>5 Текстура</span><span>6 Проверка</span>
   </nav>
   <a class="old" href="../" title="Старая версия продолжает работать">Старая версия ↗</a>
 </header>
@@ -56,8 +56,13 @@
       <div class="progress"><div id="progress"></div></div>
       <span id="buildInfo" class="muted"></span>
       <span class="spacer"></span>
+      <button id="suggestBtn" title="Собрать 4 варианта оформления из твоего набора">Предложить раскладки</button>
       <button id="zoomFit" title="Вписать">Вписать</button>
       <button id="zoom100" title="100%">100%</button>
+    </div>
+    <div id="suggest" class="suggest" hidden>
+      <div class="suggesthead"><b>Варианты оформления</b><span id="suggestInfo" class="muted"></span><span class="spacer"></span><button id="suggestClose" class="small">Скрыть</button></div>
+      <div id="suggestList" class="suggestlist"></div>
     </div>
     <div id="previewWrap" class="preview fit">
       <div id="previewEmpty" class="empty">Добавь работы в набор и нажми «Собрать лист».<br>Обработка идёт в фоне, страница не подвисает.</div>
@@ -80,17 +85,67 @@
         <label class="chk"><input id="captions" type="checkbox" checked> Подписи (в кривых)</label>
         <label>Размер подписи, px <input id="capSize" type="number" min="8" max="300" value="40"></label>
         <label>Цвет подписи <input id="capColor" type="color" value="#1a1a1a"></label>
-        <label>Фон
-          <select id="bgMode"><option value="none">Прозрачный</option><option value="white">Белый</option><option value="color">Цвет</option></select>
-          <input id="bgColor" type="color" value="#f4f1ea">
-        </label>
         <label class="chk"><input id="fit" type="checkbox" checked> Подгонять артборд под Adobe (16–60 МП)</label>
         <label class="chk"><input id="centerLast" type="checkbox" checked> Центрировать последний ряд</label>
       </div>
     </div>
 
     <div class="card">
-      <h2>4. Текстура (вырезание)</h2>
+      <h2>4. Оформление</h2>
+      <div class="form">
+        <label>Мой стиль <select id="styleSel"><option value="">— не выбран —</option></select></label>
+        <div class="row small btns">
+          <button id="styleSave">Сохранить как…</button><button id="styleDel" class="danger">Удалить</button>
+          <button id="styleExport" title="Скачать все свои стили одним файлом">Экспорт</button>
+          <label class="file">Импорт<input id="styleImport" type="file" accept=".json,application/json"></label>
+        </div>
+
+        <h3>Заголовок листа</h3>
+        <label class="chk"><input id="hdOn" type="checkbox"> Показывать заголовок (в кривых)</label>
+        <div class="sub" data-when="hdOn">
+          <label>Текст <input id="hdTitle" value="Flags of the World" spellcheck="false"></label>
+          <label>Подзаголовок <input id="hdSub" value="{n} vector flags" spellcheck="false"><small>{n} = число работ</small></label>
+          <label>Размер, px <input id="hdSize" type="number" min="20" max="600" value="130"></label>
+          <label>Выравнивание <select id="hdAlign"><option value="center">По центру</option><option value="left">Слева</option></select></label>
+          <label>Цвет текста <input id="hdColor" type="color" value="#1a1a1a"></label>
+          <label>Цвет подзаголовка <input id="hdSubColor" type="color" value="#666666"></label>
+          <label>Акцент <select id="hdBand"><option value="none">Нет</option><option value="line">Линия под заголовком</option><option value="band">Полоса во всю ширину</option></select></label>
+          <label data-when="hdBand!=none">Цвет акцента <input id="hdBandColor" type="color" value="#e63946"></label>
+        </div>
+
+        <h3>Работы</h3>
+        <label>Форма <select id="shape"><option value="rect">Как есть</option><option value="rounded">Скруглённые углы</option><option value="square">Квадрат</option><option value="circle">Круг (значок)</option></select></label>
+        <label data-when="shape=rounded|square">Радиус углов, px <input id="radius" type="number" min="0" max="300" value="30"></label>
+        <label class="chk"><input id="frOn" type="checkbox"> Рамка</label>
+        <div class="sub" data-when="frOn">
+          <label>Толщина, px <input id="frW" type="number" min="1" max="200" value="12"></label>
+          <label>Цвет рамки <input id="frColor" type="color" value="#ffffff"></label>
+        </div>
+        <label class="chk"><input id="shOn" type="checkbox"> Плоская тень</label>
+        <div class="sub" data-when="shOn">
+          <label>Сдвиг вправо, px <input id="shX" type="number" min="-100" max="100" value="10"></label>
+          <label>Сдвиг вниз, px <input id="shY" type="number" min="-100" max="100" value="12"></label>
+          <label>Цвет тени <input id="shColor" type="color" value="#1a1a1a"></label>
+        </div>
+        <label class="chk"><input id="cdOn" type="checkbox"> Карточка под работой и подписью</label>
+        <div class="sub" data-when="cdOn">
+          <label>Цвет карточки <input id="cdColor" type="color" value="#ffffff"></label>
+          <label>Отступ, px <input id="cdPad" type="number" min="0" max="200" value="28"></label>
+          <label>Радиус, px <input id="cdRadius" type="number" min="0" max="200" value="30"></label>
+        </div>
+
+        <h3>Фон</h3>
+        <label>Фон <select id="bgKind"><option value="none">Прозрачный</option><option value="solid">Цвет</option><option value="gradient">Градиент</option><option value="dots">Точки</option><option value="stripes">Полоски</option><option value="grid">Клетка</option></select></label>
+        <label data-when="bgKind!=none">Цвет фона <input id="bgC1" type="color" value="#ffffff"></label>
+        <label data-when="bgKind=gradient|dots|stripes|grid">Второй цвет <input id="bgC2" type="color" value="#e9e4da"></label>
+        <label data-when="bgKind=gradient">Направление <select id="bgDir"><option value="v">Сверху вниз</option><option value="diag">По диагонали</option></select></label>
+        <label data-when="bgKind=dots|stripes|grid">Масштаб узора <input id="bgScale" type="number" min="0.3" max="5" step="0.1" value="1"></label>
+        <small class="note" data-when="bgKind=gradient">Градиент сплошной, без прозрачности. Для EPS 10 его лучше проверить на растр.</small>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. Текстура (вырезание)</h2>
       <div class="form">
         <label>Текстура <select id="texSel"><option value="">Без текстуры</option><option value="proc">Тестовые царапины</option></select></label>
         <label class="file wide">Загрузить свою (SVG, PNG, JPG)<input id="texFile" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/*"></label>
@@ -118,7 +173,7 @@
     </div>
 
     <div class="card">
-      <h2>5. Проверка Adobe Stock</h2>
+      <h2>6. Проверка Adobe Stock</h2>
       <ul id="audit" class="audit"><li class="muted">Появится после сборки</li></ul>
       <div id="warnings" class="warnings"></div>
       <div class="row">

@@ -25,6 +25,7 @@ function drop(key) {
   const p = cache.get(key);
   if (!p) return;
   for (const g of p.groups) { try { g.path.delete(); } catch (e) {} if (g.vis) try { g.vis.delete(); } catch (e) {} }
+  if (p.sil) try { p.sil.delete(); } catch (e) {}
   cache.delete(key);
 }
 function tilePreview(t) {
@@ -68,6 +69,10 @@ onmessage = async ev => {
       textures.set(m.id, t);
       const parts = t.mask.toCmds().filter(c => c[0] === 0).length;
       return reply({ ok: true, id: m.id, w: t.w, h: t.h, side: t.side, parts, preview: tilePreview(t) });
+    }
+    if (m.type === 'palette') {
+      const preps = m.ids.map(id => cache.get(keyOf(id, m.gradients))).filter(Boolean);
+      return reply({ ok: true, palette: VS.palette(preps) });
     }
     if (m.type === 'build') {
       const o = m.options;

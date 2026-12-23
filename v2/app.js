@@ -42,11 +42,31 @@ const DB = (() => {
 })();
 
 /* ---------------- state ---------------- */
-const state = { items: [], results: [], selected: new Set(), textures: [], svg: null, report: null, building: false };
-const SETTINGS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'bgMode', 'bgColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix'];
+const state = { items: [], results: [], selected: new Set(), textures: [], styles: [], svg: null, report: null, building: false };
+// look of the sheet: saved in styles and changed by the layout suggestions
+const STYLE_KEYS = ['hdOn', 'hdTitle', 'hdSub', 'hdSize', 'hdAlign', 'hdColor', 'hdSubColor', 'hdBand', 'hdBandColor', 'shape', 'radius', 'frOn', 'frW', 'frColor', 'shOn', 'shX', 'shY', 'shColor', 'cdOn', 'cdColor', 'cdPad', 'cdRadius', 'bgKind', 'bgC1', 'bgC2', 'bgDir', 'bgScale'];
+const LOOK_KEYS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'centerLast'].concat(STYLE_KEYS);
+const SETTINGS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix', 'styleSel'].concat(STYLE_KEYS);
 const val = id => { const e = $(id); return e.type === 'checkbox' ? e.checked : e.value; };
 function saveSettings() { const o = {}; SETTINGS.forEach(k => o[k] = val(k)); DB.put('kv', { k: 'settings', v: o }).catch(() => {}); }
-function loadSettings(o) { if (!o) return; SETTINGS.forEach(k => { const e = $(k); if (!e || o[k] === undefined) return; if (e.type === 'checkbox') e.checked = o[k]; else e.value = o[k]; }); }
+function setVals(o, keys) { keys.forEach(k => { const e = $(k); if (!e || o[k] === undefined) return; if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); }
+function loadSettings(o) {
+  if (!o) return;
+  // stage 1 kept only a background colour
+  if (o.bgMode && o.bgKind === undefined) { o.bgKind = o.bgMode === 'none' ? 'none' : 'solid'; o.bgC1 = o.bgMode === 'white' ? '#ffffff' : (o.bgColor || '#ffffff'); }
+  setVals(o, SETTINGS);
+}
+const getVals = keys => { const o = {}; keys.forEach(k => o[k] = val(k)); return o; };
+/** Show only the fields that matter for the current choices (data-when="id", "id=a|b", "id!=a"). */
+function syncWhen() {
+  document.querySelectorAll('[data-when]').forEach(el => {
+    const w = el.dataset.when, m = w.match(/^(\w+)(!?=)(.+)$/);
+    let on;
+    if (!m) on = !!val(w);
+    else { const v = String(val(m[1])), list = m[3].split('|'); on = m[2] === '=' ? list.includes(v) : !list.includes(v); }
+    el.hidden = !on;
+  });
+}
 
 function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, ms); }
 
@@ -411,23 +431,34 @@ async function addTextureFile(f) {
 }
 
 /* ---------------- build ---------------- */
-function options() {
-  const bgMode = $('bgMode').value;
-  const tex = $('texSel').value;
+/** Build options from field values (the page's own, or a suggested look merged over them). */
+function options(v) {
+  v = v || getVals(SETTINGS);
+  const tex = v.texSel;
+  const n = (x, d) => { const k = parseFloat(x); return isNaN(k) ? d : k; };
   return {
-    cols: +$('cols').value || 0, ratio: +$('ratio').value, cellW: +$('cellW').value || 600, gap: +$('gap').value, margin: +$('margin').value,
-    captions: $('captions').checked, capSize: +$('capSize').value || 40, capColor: $('capColor').value,
-    bg: bgMode === 'none' ? 'none' : bgMode === 'white' ? '#ffffff' : $('bgColor').value,
-    fit: $('fit').checked, centerLast: $('centerLast').checked, cutCaptions: $('cutCaptions').checked,
-    gradients: $('gradients').checked, dec: +$('dec').value, minArea: +$('minArea').value,
-    texture: tex ? { id: tex, size: +$('texSize').value || 1, rotate: +$('texRot').value || 0 } : null,
+    cols: n(v.cols, 0), ratio: n(v.ratio, 1.5), cellW: n(v.cellW, 600) || 600, gap: n(v.gap, 60), margin: n(v.margin, 120),
+    captions: !!v.captions, capSize: n(v.capSize, 40) || 40, capColor: v.capColor,
+    fit: !!v.fit, centerLast: !!v.centerLast, cutCaptions: !!v.cutCaptions,
+    gradients: !!v.gradients, dec: n(v.dec, 1), minArea: n(v.minArea, 0.5),
+    texture: tex ? { id: tex, size: n(v.texSize, 1) || 1, rotate: n(v.texRot, 0) } : null,
+    style: {
+      header: { on: !!v.hdOn, title: v.hdTitle, sub: v.hdSub, size: n(v.hdSize, 130), subSize: Math.round(n(v.hdSize, 130) * 0.43), align: v.hdAlign, color: v.hdColor, subColor: v.hdSubColor, band: v.hdBand, bandColor: v.hdBandColor },
+      shape: v.shape, radius: n(v.radius, 30),
+      frame: { on: !!v.frOn, width: n(v.frW, 12), color: v.frColor },
+      shadow: { on: !!v.shOn, dx: n(v.shX, 10), dy: n(v.shY, 12), color: v.shColor },
+      card: { on: !!v.cdOn, color: v.cdColor, pad: n(v.cdPad, 28), radius: n(v.cdRadius, 30) },
+      bg: { kind: v.bgKind || 'none', color: v.bgC1, color2: v.bgC2, dir: v.bgDir, scale: n(v.bgScale, 1) },
+    },
   };
 }
+function readyItems() { return state.items.filter(i => i.prep && i.prep.status === 'ok' && i.prep.grad === $('gradients').checked); }
+function stillBusy() { return readyItems().length < state.items.filter(i => !i.prep || i.prep.status !== 'error').length; }
 async function build() {
   if (state.building) return;
-  const ready = state.items.filter(i => i.prep && i.prep.status === 'ok' && i.prep.grad === $('gradients').checked);
+  const ready = readyItems();
   if (!state.items.length) return toast('Набор пуст');
-  if (ready.length < state.items.filter(i => !i.prep || i.prep.status !== 'error').length) { toast('Ещё идёт обработка, подожди немного'); queuePrepare(); return; }
+  if (stillBusy()) { toast('Ещё идёт обработка, подожди немного'); queuePrepare(); return; }
   state.building = true;
   $('build').disabled = true; $('progress').style.width = '0';
   $('buildInfo').textContent = 'Собираю…';
@@ -472,6 +503,124 @@ function download() {
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+
+/* ---------------- saved styles ---------------- */
+function renderStyles(sel) {
+  const s = $('styleSel'), cur = sel ?? s.value;
+  s.innerHTML = '<option value="">— не выбран —</option>' + state.styles.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
+  s.value = state.styles.some(x => x.name === cur) ? cur : '';
+}
+function saveStyles() { DB.put('kv', { k: 'styles', v: state.styles }).catch(() => {}); }
+function applyLook(v) {
+  setVals(v, LOOK_KEYS);
+  syncWhen(); saveSettings();
+}
+$('styleSel').onchange = () => {
+  const st = state.styles.find(x => x.name === $('styleSel').value);
+  if (st) { applyLook(st.v); toast('Стиль «' + st.name + '» применён'); if (state.svg) build(); }
+  saveSettings();
+};
+$('styleSave').onclick = () => {
+  const name = (prompt('Название стиля', $('styleSel').value || 'Мой стиль') || '').trim().slice(0, 60);
+  if (!name) return;
+  const i = state.styles.findIndex(x => x.name === name);
+  const st = { name, v: getVals(LOOK_KEYS), at: Date.now() };
+  if (i >= 0) { if (!confirm('Стиль «' + name + '» уже есть. Заменить?')) return; state.styles[i] = st; } else state.styles.push(st);
+  saveStyles(); renderStyles(name); saveSettings(); toast('Стиль «' + name + '» сохранён');
+};
+$('styleDel').onclick = () => {
+  const name = $('styleSel').value; if (!name) return toast('Сначала выбери стиль');
+  if (!confirm('Удалить стиль «' + name + '»?')) return;
+  state.styles = state.styles.filter(x => x.name !== name); saveStyles(); renderStyles(''); saveSettings();
+};
+$('styleExport').onclick = () => {
+  if (!state.styles.length) return toast('Своих стилей пока нет');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'vector-studio-2', styles: state.styles }, null, 1)], { type: 'application/json' }));
+  a.download = 'vector-studio-styles.json'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+$('styleImport').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text());
+    const list = (Array.isArray(j) ? j : j.styles || []).filter(x => x && typeof x.name === 'string' && x.v && typeof x.v === 'object');
+    let n = 0;
+    for (const x of list) {
+      const v = {}; LOOK_KEYS.forEach(k => { if (x.v[k] !== undefined && (typeof x.v[k] !== 'object')) v[k] = x.v[k]; });
+      const name = x.name.trim().slice(0, 60) || 'Стиль';
+      const i = state.styles.findIndex(y => y.name === name);
+      if (i >= 0) state.styles[i] = { name, v, at: Date.now() }; else state.styles.push({ name, v, at: Date.now() });
+      n++;
+    }
+    saveStyles(); renderStyles(); toast(n ? 'Загружено стилей: ' + n : 'В файле нет стилей');
+  } catch (err) { toast('Не получилось прочитать файл стилей'); }
+};
+
+/* ---------------- layout suggestions ---------------- */
+const full = h => /^#[0-9a-f]{3}$/i.test(h) ? '#' + [...h.slice(1)].map(c => c + c).join('') : h;
+const h2a = h => { h = full(h); return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const a2h = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mix = (a, b, t) => { const A = h2a(a), B = h2a(b); return a2h(A.map((v, i) => v + (B[i] - v) * t)); };
+const hue = h => { const [r, g, b] = h2a(h).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 0; const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (x * 60 + 360) % 360; };
+function accents(pal) {
+  const c = (pal || []).filter(p => p.sat > 0.45 && p.lum > 0.12 && p.lum < 0.75).map(p => full(p.hex));
+  const a1 = c[0] || '#e63946';
+  const a2 = c.find(h => { const d = Math.abs(hue(h) - hue(a1)); return Math.min(d, 360 - d) > 60; }) || '#1d3557';
+  return [a1, a2];
+}
+function looks(pal) {
+  const [a1, a2] = accents(pal);
+  const navy = mix(a2, '#000000', 0.55);
+  const warm = '#ffd166';
+  const base = { hdOn: true, cols: 0, margin: 120, captions: true };
+  return [
+    { name: 'Чистая классика', desc: 'Белый фон, заголовок по центру', v: { ...base, hdAlign: 'center', hdColor: '#1a1a1a', hdSubColor: '#777777', hdBand: 'none', shape: 'rect', frOn: false, shOn: false, cdOn: false, bgKind: 'solid', bgC1: '#ffffff', capColor: '#1a1a1a', gap: 60 } },
+    { name: 'Карточки', desc: 'Белые карточки с тенью, мягкий фон', v: { ...base, hdAlign: 'left', hdColor: mix(a2, '#000000', 0.35), hdSubColor: '#55606e', hdBand: 'line', hdBandColor: a1, shape: 'rounded', radius: 22, frOn: false, shOn: true, shX: 10, shY: 12, shColor: mix(mix(a1, '#ffffff', 0.86), '#000000', 0.2), cdOn: true, cdColor: '#ffffff', cdPad: 28, cdRadius: 30, bgKind: 'solid', bgC1: mix(a1, '#ffffff', 0.86), capColor: '#22313f', gap: 60 } },
+    { name: 'Значки', desc: 'Круги с белой рамкой на тёмном фоне', v: { ...base, hdAlign: 'center', hdColor: '#ffffff', hdSubColor: mix(a1, '#ffffff', 0.55), hdBand: 'none', shape: 'circle', frOn: true, frW: 14, frColor: '#ffffff', shOn: false, cdOn: false, bgKind: 'dots', bgC1: navy, bgC2: mix(navy, '#ffffff', 0.12), bgScale: 1, capColor: '#ffffff', gap: 60 } },
+    { name: 'Яркий плакат', desc: 'Цветная полоса, рамки, тени, полоски', v: { ...base, hdAlign: 'center', hdColor: '#ffffff', hdSubColor: mix(warm, '#ffffff', 0.3), hdBand: 'band', hdBandColor: a1, shape: 'rounded', radius: 20, frOn: true, frW: 12, frColor: '#ffffff', shOn: true, shX: 12, shY: 12, shColor: '#1a1a1a', cdOn: false, bgKind: 'stripes', bgC1: mix(warm, '#ffffff', 0.75), bgC2: mix(warm, '#ffffff', 0.55), bgScale: 1.2, capColor: '#1a1a1a', gap: 80 } },
+  ];
+}
+let suggestRun = 0;
+async function suggest() {
+  if (!state.items.length) return toast('Набор пуст');
+  if (stillBusy()) { toast('Ещё идёт обработка, подожди немного'); queuePrepare(); return; }
+  const run = ++suggestRun;
+  const ready = readyItems();
+  $('suggest').hidden = false;
+  $('suggestInfo').textContent = 'собираю варианты…';
+  state.sugUrls?.forEach(u => URL.revokeObjectURL(u)); state.sugUrls = [];
+  let pal = [];
+  try { pal = (await call({ type: 'palette', ids: ready.map(i => i.id), gradients: $('gradients').checked })).palette; } catch (e) {}
+  const list = looks(pal);
+  state.looks = list;
+  $('suggestList').innerHTML = list.map((l, i) => `<div class="sg busy" data-i="${i}" title="Нажми, чтобы применить"><div class="th"></div><div class="nm">${esc(l.name)}</div><div class="ds">${esc(l.desc)}</div></div>`).join('');
+  const cur = getVals(SETTINGS);
+  for (let i = 0; i < list.length; i++) {
+    const o = options(Object.assign({}, cur, list[i].v));
+    o.texture = null; o.dec = 0; o.minArea = 4;
+    try {
+      const r = await call({ type: 'build', entries: ready.map(x => ({ id: x.id, caption: x.caption, name: x.name })), options: o });
+      if (run !== suggestRun) return;
+      const url = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
+      state.sugUrls.push(url);
+      const el = $('suggestList').querySelector(`[data-i="${i}"]`);
+      el.classList.remove('busy');
+      el.querySelector('.th').innerHTML = `<img src="${url}" alt="">`;
+    } catch (e) { const el = $('suggestList').querySelector(`[data-i="${i}"]`); if (el) { el.classList.remove('busy'); el.querySelector('.th').textContent = 'не собралось'; } }
+  }
+  if (run === suggestRun) $('suggestInfo').textContent = 'нажми на вариант, чтобы применить его и собрать лист';
+}
+$('suggestBtn').onclick = suggest;
+$('suggestClose').onclick = () => { $('suggest').hidden = true; };
+$('suggestList').onclick = e => {
+  const el = e.target.closest('.sg'); if (!el || !state.looks) return;
+  const l = state.looks[+el.dataset.i]; if (!l) return;
+  applyLook(l.v);
+  if (!$('hdTitle').value.trim()) $('hdTitle').value = 'Vector collection';
+  $('styleSel').value = ''; saveSettings();
+  build();
+};
 
 /* ---------------- events ---------------- */
 $('wmFind').onclick = scan;
@@ -520,14 +669,14 @@ $('texDelete').onclick = async () => {
   $('texSel').value = ''; renderTexOptions(); saveSettings(); loadTexture('');
 };
 $('gradients').onchange = () => { saveSettings(); queuePrepare(); };
-const syncBg = () => { $('bgColor').hidden = $('bgMode').value !== 'color'; };
-$('bgMode').addEventListener('change', syncBg);
-document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName').forEach(el => { if (!el.onchange) el.addEventListener('change', saveSettings); });
+document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName').forEach(el => { if (!el.onchange) el.addEventListener('change', () => { syncWhen(); saveSettings(); }); });
 
 /* ---------------- start ---------------- */
 (async () => {
   try {
     const [items, textures, kv] = await Promise.all([DB.all('items'), DB.all('textures'), DB.all('kv')]);
+    state.styles = ((kv.find(x => x.k === 'styles') || {}).v || []).filter(x => x && x.name && x.v);
+    renderStyles('');
     loadSettings((kv.find(x => x.k === 'settings') || {}).v);
     state.textures = textures || [];
     renderTexOptions();
@@ -536,7 +685,7 @@ document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName'
     state.items = (items || []).sort((a, b) => (a.order || 0) - (b.order || 0));
     state.items.forEach(it => { Object.assign(it, licence(it.meta, it.name)); it.iso = isISO(it.name, it.meta && it.meta.categories); });
   } catch (e) { toast('Хранилище браузера недоступно: набор не сохранится после перезагрузки'); }
-  syncBg();
+  syncWhen();
   renderSet();
   try { await call({ type: 'init' }); } catch (e) { toast('Не загрузилось ядро обработки: ' + e.message, 8000); return; }
   if ($('texSel').value) loadTexture($('texSel').value);
