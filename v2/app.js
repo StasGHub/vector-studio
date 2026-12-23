@@ -261,7 +261,19 @@ async function addItems(list) {
   if (added) queuePrepare();
   return added;
 }
-const strip = it => ({ id: it.id, name: it.name, caption: it.caption, svg: it.svg, meta: it.meta, sha1: it.sha1, lic: it.lic, note: it.note, iso: it.iso, hash: it.hash, order: it.order, ov: it.ov || null, prep: it.prep && it.prep.status === 'ok' && it.packed ? it.prep : null, packed: it.prep && it.prep.status === 'ok' ? it.packed || null : null });
+const strip = it => ({ id: it.id, name: it.name, caption: it.caption, svg: it.svg, meta: it.meta, sha1: it.sha1, lic: it.lic, note: it.note, iso: it.iso, hash: it.hash, order: it.order, ov: it.ov || null, prep: it.prep && it.prep.status === 'ok' && it.packed ? it.prep : null, packed: it.prep && it.prep.status === 'ok' ? it.packed || null : null, smart: it.packed && it.smart ? it.smart : null });
+/** Keep the smart-fit copies the worker just made, so a later visit does not redo them (four per work at most). */
+function keepSmart(list) {
+  for (const s of list || []) {
+    const it = state.items.find(i => i.id === s.id);
+    if (!it || !it.packed) continue;
+    const sm = Object.assign({}, it.smart || {});
+    delete sm[s.suffix]; sm[s.suffix] = s.packed;
+    const keys = Object.keys(sm); while (keys.length > 4) delete sm[keys.shift()];
+    it.smart = sm;
+    DB.put('items', strip(it)).catch(() => {});
+  }
+}
 /** The item's own settings, as the worker reads them. */
 function ovOf(it) { const o = it.ov; if (!o) return null; const r = {}; if (o.shape) r.shape = o.shape; if (o.box) r.box = o.box; if (o.sticker != null) r.sticker = o.sticker; if (o.warp) r.warp = o.warp === 'off' ? { type: 'off' } : { type: o.warp, power: +$('wpPow').value || 50, reverse: $('wpRev').checked }; return Object.keys(r).length ? r : null; }
 async function addSelected() {
@@ -411,7 +423,7 @@ async function restorePrepared(items) {
   for (let k = 0; k < items.length; k += 20) {
     const part = items.slice(k, k + 20);
     try {
-      const r = await call({ type: 'restore', items: part.map(i => ({ id: i.id, svg: i.svg, packed: i.packed })) });
+      const r = await call({ type: 'restore', items: part.map(i => ({ id: i.id, svg: i.svg, packed: i.packed, smart: i.smart || null })) });
       for (const id of r.bad) { const it = state.items.find(i => i.id === id); if (it) { it.prep = null; it.packed = null; } }
     } catch (e) { part.forEach(i => { i.prep = null; i.packed = null; }); }
   }
@@ -480,7 +492,7 @@ async function queuePrepare() {
         const r = await call({ type: 'prepare', id: it.id, svg: it.svg, gradients: grad });
         it.prep = { status: 'ok', grad, check: CHECK, colors: r.colors, stats: r.stats, ms: r.ms, vb: r.vb };
         it.prep.diff = await compareRender(it.svg, r.preview, r.vb);
-        if (!grad) { it.packed = r.packed || null; DB.put('items', strip(it)).catch(() => {}); }
+        if (!grad) { it.packed = r.packed || null; it.smart = null; DB.put('items', strip(it)).catch(() => {}); }
       } catch (e) { it.prep = { status: 'error', grad, error: e.message }; }
       renderSetSoon();
     }
@@ -611,6 +623,7 @@ async function build() {
   $('buildInfo').textContent = 'Собираю…';
   try {
     const r = await call({ type: 'build', entries: ready.map(i => ({ id: i.id, caption: i.caption, name: i.name, ov: ovOf(i) })), options: options() }, p => { $('progress').style.width = (p * 100).toFixed(0) + '%'; });
+    keepSmart(r.smart);
     state.svg = r.svg; state.report = r.report;
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
@@ -793,6 +806,7 @@ async function singles() {
     o.single = { keepStyle: keep, captions: $('sgCaptions').checked };
     o.vary = $('sgVary').checked; o.simLimit = 0.5;
     const r = await call({ type: 'singles', entries, options: o }, p => { $('sgProgress').style.width = (p * 100).toFixed(0) + '%'; });
+    keepSmart(r.smart);
     $('sgInfo').textContent = 'Упаковываю архив…';
     const st = keep ? o.style : {};
     const ext = $('sgExt').value, extra = $('sgWords').value, category = +$('sgCat').value || 8;

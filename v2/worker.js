@@ -38,6 +38,7 @@ function unpack(txt) {
     groups: o.groups.map(g => ({ key: g.key, color: g.c, hex: g.hex, grad: null, path: mk(g.d, g.f), vis: g.vd ? mk(g.vd, g.vf) : null })) };
 }
 /** The prepared artwork to draw: the plain one, or a copy re-proportioned for the smart fit. */
+const fresh = [];
 function prepFor(e, o, ratioFor) {
   const base = cache.get(keyOf(e.id, o.gradients));
   if (!base) return null;
@@ -49,13 +50,15 @@ function prepFor(e, o, ratioFor) {
   const radius = 0;
   // rectangles with or without rounded corners share one re-proportioned copy
   const sid = ['rect', 'round', 'square', 'soft', 'squircle'].includes(VS.normShape(shape)) ? 'rect' : VS.normShape(shape);
-  const key = keyOf(e.id, o.gradients) + '|s' + R.toFixed(3) + '|' + sid;
+  const suffix = '|s' + R.toFixed(3) + '|' + sid, key = keyOf(e.id, o.gradients) + suffix;
   if (!cache.has(key)) {
     // quick previews do not wait for the smart fit: the plain artwork is stretched instead
     if (o.preview) return base;
     const p = VS.prepare(srcs.get(e.id), { gradients: !!o.gradients, smart: { ratio: R, shape: sid, radius } });
     p.focus = base.focus;
     cache.set(key, p);
+    // handed back to the page, which keeps it so the next visit skips this work
+    if (!o.gradients) { try { const packed = pack(p); if (packed) fresh.push({ id: e.id, suffix, packed }); } catch (err) {} }
   }
   return cache.get(key);
 }
@@ -99,7 +102,10 @@ onmessage = async ev => {
     if (m.type === 'restore') {
       const bad = [];
       for (const it of m.items) {
-        try { srcs.set(it.id, it.svg); const key = keyOf(it.id, false); if (!cache.has(key)) cache.set(key, unpack(it.packed)); }
+        try {
+          srcs.set(it.id, it.svg); const key = keyOf(it.id, false); if (!cache.has(key)) cache.set(key, unpack(it.packed));
+          for (const [suffix, txt] of Object.entries(it.smart || {})) { try { if (!cache.has(key + suffix)) cache.set(key + suffix, unpack(txt)); } catch (err) {} }
+        }
         catch (e) { bad.push(it.id); }
       }
       return reply({ ok: true, bad });
@@ -161,7 +167,7 @@ onmessage = async ev => {
       res.report.ms = Date.now() - t0;
       res.report.opFail = VS.opFailures();
       const audit = VS.audit(res.svg, res.report);
-      return reply({ ok: true, svg: res.svg, report: res.report, audit });
+      return reply({ ok: true, svg: res.svg, report: res.report, audit, smart: fresh.splice(0) });
     }
     if (m.type === 'singles') {
       const o = m.options;
@@ -192,7 +198,7 @@ onmessage = async ev => {
         postMessage({ rid: m.rid, progress: (i + 1) / m.entries.length });
       }
       if (rotated) rotated.mask.delete();
-      return reply({ ok: true, files: out, ms: Date.now() - t0 });
+      return reply({ ok: true, files: out, ms: Date.now() - t0, smart: fresh.splice(0) });
     }
     throw new Error('Неизвестная команда ' + m.type);
   } catch (e) {
