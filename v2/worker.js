@@ -49,7 +49,12 @@ onmessage = async ev => {
         cache.set(key, p);
       }
       const p = cache.get(key);
-      return reply({ ok: true, id: m.id, vb: p.vb, colors: p.groups.length, stats: p.stats, ms: p.ms, opFail: p.opFail });
+      // small preview of the processed artwork, compared with the original on the page
+      const [x, y, w, h] = p.vb, k = 160 / w;
+      let body = '';
+      for (const g of p.groups) { const r = VS.serialize(g.path, [k, 0, 0, k, -x * k, -y * k], 2, 0); if (r.d) body += `<path fill="${g.hex || VS.toHex(g.color)}" fill-rule="evenodd" d="${r.d}"/>`; }
+      const preview = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="${+(h * k).toFixed(2)}" viewBox="0 0 160 ${+(h * k).toFixed(2)}">${body}</svg>`;
+      return reply({ ok: true, id: m.id, vb: p.vb, colors: p.groups.length, stats: p.stats, ms: p.ms, opFail: p.opFail, preview });
     }
     if (m.type === 'forget') { for (const id of m.ids) { drop(keyOf(id, false)); drop(keyOf(id, true)); } return reply({ ok: true }); }
     if (m.type === 'texture') {

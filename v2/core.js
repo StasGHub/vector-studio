@@ -419,7 +419,10 @@ function flatten(svgText, opt) {
   if (vb.length !== 4 || vb.some(isNaN) || vb[2] <= 0 || vb[3] <= 0) vb = (W > 0 && H > 0) ? [0, 0, W, H] : null;
   const vp = { w: vb ? vb[2] : (W || 100), h: vb ? vb[3] : (H || 100) };
   const baseStyle = { fill: 'black', 'fill-rule': 'nonzero', 'fill-opacity': '1', stroke: 'none', 'stroke-width': '1', 'stroke-linejoin': 'miter', 'stroke-linecap': 'butt', 'stroke-miterlimit': '4', 'stroke-opacity': '1', color: 'black', visibility: 'visible' };
-  const ctx = { m: I, style: baseStyle, op: 1, clip: null, vp };
+  // the root <svg> may carry presentation attributes too (fill="…" on the root is common on Commons)
+  const rootStyle = computeStyle(doc, svg, baseStyle).s;
+  const ro = parseFloat(doc.own(svg).opacity ?? '1');
+  const ctx = { m: I, style: rootStyle, op: isNaN(ro) ? 1 : ro, clip: null, vp };
   for (const c of svg.children) render(doc, c, ctx, st, opt, 0);
   if (!vb) { // derive from content
     let bb = null;

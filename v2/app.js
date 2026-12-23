@@ -55,10 +55,12 @@ const ORG = /\b(emblem|coat[_ ]of[_ ]arms|logo|seal|insignia|badge|asean|united[
 function licence(meta, name) {
   if (!meta || !meta.source) return { lic: 'grey', note: 'Свой файл: лицензию проверь сам' };
   const L = (meta.license || '').toLowerCase(), R = (meta.restrictions || '').toLowerCase();
-  const RU = { insignia: 'государственный символ', trademarked: 'товарный знак', personality: 'права на образ человека', ngo: 'символ организации', 'coat of arms': 'герб' };
-  const rList = R.split('|').map(x => x.trim()).filter(Boolean);
+  const RU = { insignia: 'государственный символ', trademarked: 'товарный знак', personality: 'права на образ человека', ngo: 'символ организации', 'coat of arms': 'герб', communist: 'коммунистический символ (в некоторых странах запрещён)', nazi: 'нацистский символ', terrorism: 'символ террористической организации', 'ddr-flag': 'символ ГДР' };
+  const rList = R.split('|').map(x => x.trim()).filter(x => x && x !== 'noresize');
   const rText = rList.map(x => RU[x] || x).join(', ');
-  if (rList.some(x => x !== 'insignia')) return { lic: 'red', note: 'Ограничения на Commons: ' + rText };
+  const HARD = ['trademarked', 'personality', 'nazi', 'terrorism'];
+  if (rList.some(x => HARD.includes(x))) return { lic: 'red', note: 'Ограничения на Commons: ' + rText };
+  if (rList.some(x => x !== 'insignia')) return { lic: 'yellow', note: 'Пометка на Commons: ' + rText + '. Проверь, можно ли продавать' };
   if (ORG.test(name || '')) return { lic: 'red', note: 'Эмблема или знак организации: продажа на стоках рискованна' };
   const ins = rList.includes('insignia') ? '. Пометка «государственный символ»: изображай без искажений' : '';
   if (/public domain|^pd\b|^pd-|cc0|cc-zero|no restrictions/.test(L)) return { lic: 'green', note: 'Общественное достояние (' + meta.license + ')' + ins };
@@ -290,6 +292,7 @@ function renderSet() {
       const lost = [s.text && s.text + ' текст', s.image && s.image + ' растр', s.filter && s.filter + ' эффекты'].filter(Boolean);
       if (lost.length) b.push(`<span class="badge bad" title="Пропущено при обработке: ${esc(lost.join(', '))}. Сверь с оригиналом.">пропуски</span>`);
       if (s.mask) b.push('<span class="badge" title="Маски заменены обрезкой по их форме">маска</span>');
+      if (p.diff != null && p.diff > 0.03) b.push(`<span class="badge bad" title="После обработки работа отличается от оригинала примерно на ${Math.round(p.diff * 100)}% площади. Сравни с оригиналом перед отправкой.">отличается</span>`);
     }
     if (it.iso) b.push('<span class="badge" title="Знак ISO 7010: Zoonar такие отклонял, проверь правила стока">ISO</span>');
     if (it.dup) b.push(`<span class="badge bad" title="Тот же файл, что «${esc(it.dup)}»">дубль</span>`);
@@ -314,6 +317,7 @@ async function queuePrepare() {
       try {
         const r = await call({ type: 'prepare', id: it.id, svg: it.svg, gradients: grad });
         it.prep = { status: 'ok', grad, colors: r.colors, stats: r.stats, ms: r.ms, vb: r.vb };
+        it.prep.diff = await compareRender(it.svg, r.preview, r.vb);
       } catch (e) { it.prep = { status: 'error', grad, error: e.message }; }
       renderSetSoon();
     }
@@ -321,6 +325,32 @@ async function queuePrepare() {
 }
 let rsTimer = null;
 function renderSetSoon() { if (rsTimer) return; rsTimer = setTimeout(() => { rsTimer = null; renderSet(); }, 250); }
+
+/* ---------------- self-check: processed artwork vs original ---------------- */
+function loadImg(svgText) {
+  return new Promise(res => {
+    const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); res(null); };
+    img.src = url;
+  });
+}
+/** Share of pixels (0–1) that clearly differ between the original and the processed version. */
+async function compareRender(orig, processed, vb) {
+  try {
+    const W = 160, H = Math.max(8, Math.round(160 * vb[3] / vb[2]));
+    // render the original through its viewBox at the same size
+    const fixed = orig.replace(/<svg\b([^>]*)>/i, (m, a) => '<svg' + a.replace(/\s(width|height|preserveAspectRatio)\s*=\s*("[^"]*"|'[^']*')/gi, '') + ` width="${W}" height="${H}" preserveAspectRatio="none">`);
+    const [a, b] = await Promise.all([loadImg(fixed), loadImg(processed)]);
+    if (!a || !b) return null;
+    const px = img => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H); return x.getImageData(0, 0, W, H).data; };
+    const A = px(a), B = px(b);
+    let bad = 0;
+    for (let i = 0; i < A.length; i += 4) if (Math.abs(A[i] - B[i]) + Math.abs(A[i + 1] - B[i + 1]) + Math.abs(A[i + 2] - B[i + 2]) > 120) bad++;
+    return bad / (W * H);
+  } catch (e) { return null; }
+}
 
 /* ---------------- textures ---------------- */
 async function loadTexture(id) {
@@ -417,6 +447,8 @@ function renderAudit(audit, rep) {
   if (iso.length) w.push(['bad', 'Знаки ISO 7010: Zoonar такие отклонял. ' + iso.map(i => i.caption).join(', ')]);
   const sim = items.filter(i => i.similar || i.dup);
   if (sim.length) w.push(['', 'Похожие или повторяющиеся работы: ' + sim.map(i => i.caption).join(', ')]);
+  const diff = items.filter(i => i.prep && i.prep.diff != null && i.prep.diff > 0.03);
+  if (diff.length) w.push(['bad', 'После обработки отличаются от оригинала, проверь их: ' + diff.map(i => i.caption).join(', ')]);
   const lost = items.filter(i => i.prep && i.prep.stats && (i.prep.stats.text || i.prep.stats.image || i.prep.stats.filter));
   if (lost.length) w.push(['bad', 'В исходниках был текст, растр или эффекты, они пропущены: ' + lost.map(i => i.caption).join(', ')]);
   if (rep.cutFail) w.push(['bad', 'Не удалось вырезать текстуру в ' + rep.cutFail + ' контурах, они оставлены целыми']);
@@ -493,6 +525,7 @@ document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName'
     const s = (kv.find(x => x.k === 'settings') || {}).v;
     if (s && s.texSel) $('texSel').value = [...$('texSel').options].some(o => o.value === s.texSel) ? s.texSel : '';
     state.items = (items || []).sort((a, b) => (a.order || 0) - (b.order || 0));
+    state.items.forEach(it => { Object.assign(it, licence(it.meta, it.name)); it.iso = isISO(it.name, it.meta && it.meta.categories); });
   } catch (e) { toast('Хранилище браузера недоступно: набор не сохранится после перезагрузки'); }
   syncBg();
   renderSet();
