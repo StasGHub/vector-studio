@@ -320,8 +320,8 @@ function renderSet() {
   $('setCount').textContent = items.length ? '· ' + items.length : '';
   const c = { green: 0, yellow: 0, red: 0, grey: 0 };
   items.forEach(i => c[i.lic || 'grey']++);
-  const iso = items.filter(i => i.iso).length, sim = items.filter(i => i.similar || i.dup).length, wait = items.filter(i => !i.prep || i.prep.status !== 'ok').length;
-  $('setSummary').innerHTML = items.length ? `<span class="dot green"></span> ${c.green} · <span class="dot yellow"></span> ${c.yellow} · <span class="dot red"></span> ${c.red}${c.grey ? ' · <span class="dot grey"></span> ' + c.grey : ''}${iso ? ' · знаков ISO: ' + iso : ''}${sim ? ' · похожих: ' + sim : ''}${wait ? ' · в обработке: ' + wait : ''}` : 'Набор пуст';
+  const iso = items.filter(i => i.iso).length, sim = items.filter(i => i.similar || i.dup).length, wait = items.filter(i => !i.prep || !['ok', 'error'].includes(i.prep.status)).length, errs = items.filter(i => i.prep && i.prep.status === 'error').length;
+  $('setSummary').innerHTML = items.length ? `<span class="dot green"></span> ${c.green} · <span class="dot yellow"></span> ${c.yellow} · <span class="dot red"></span> ${c.red}${c.grey ? ' · <span class="dot grey"></span> ' + c.grey : ''}${iso ? ' · знаков ISO: ' + iso : ''}${sim ? ' · похожих: ' + sim : ''}${wait ? ' · в обработке: ' + wait : ''}${errs ? ' · с ошибкой: ' + errs : ''}` : 'Набор пуст';
   const ul = $('setList');
   ul.innerHTML = items.map((it, i) => {
     const b = [];

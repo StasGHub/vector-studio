@@ -23,10 +23,11 @@ function init() {
 
 const keyOf = (id, grad) => id + (grad ? '|g' : '');
 /** Prepared artwork as plain data, so the page can keep it and skip the work next time (flat colours only). */
+const plainStats = s => Object.fromEntries(Object.entries(s || {}).filter(([, v]) => typeof v !== 'object'));
 function pack(p) {
   if (p.groups.some(g => g.grad)) return null;
   const ft = q => q.getFillType() === VS.PK().FillType.EVENODD ? 1 : 0;
-  return JSON.stringify({ v: 1, vb: p.vb, focus: p.focus, stats: p.stats, stacked: p.stacked,
+  return JSON.stringify({ v: 1, vb: p.vb, focus: p.focus, stats: plainStats(p.stats), stacked: p.stacked,
     groups: p.groups.map(g => ({ key: g.key, hex: g.hex, c: g.color, d: g.path.toSVGString(), f: ft(g.path), vd: g.vis ? g.vis.toSVGString() : null, vf: g.vis ? ft(g.vis) : 0 })) });
 }
 function unpack(txt) {
@@ -89,7 +90,7 @@ onmessage = async ev => {
       let body = '';
       for (const g of p.groups) { const r = VS.serialize(g.path, [k, 0, 0, k, -x * k, -y * k], 2, 0); if (r.d) body += `<path fill="${g.hex || VS.toHex(g.color)}" fill-rule="evenodd" d="${r.d}"/>`; }
       const preview = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="${+(h * k).toFixed(2)}" viewBox="0 0 160 ${+(h * k).toFixed(2)}">${body}</svg>`;
-      return reply({ ok: true, id: m.id, vb: p.vb, colors: p.groups.length, stats: p.stats, ms: p.ms, opFail: p.opFail, preview, packed: m.gradients ? null : pack(p) });
+      return reply({ ok: true, id: m.id, vb: p.vb, colors: p.groups.length, stats: plainStats(p.stats), ms: p.ms, opFail: p.opFail, preview, packed: m.gradients ? null : pack(p) });
     }
     if (m.type === 'restore') {
       const bad = [];
