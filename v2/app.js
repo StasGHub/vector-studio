@@ -55,9 +55,13 @@ const ORG = /\b(emblem|coat[_ ]of[_ ]arms|logo|seal|insignia|badge|asean|united[
 function licence(meta, name) {
   if (!meta || !meta.source) return { lic: 'grey', note: 'Свой файл: лицензию проверь сам' };
   const L = (meta.license || '').toLowerCase(), R = (meta.restrictions || '').toLowerCase();
-  if (R) return { lic: 'red', note: 'Ограничения на Commons: ' + meta.restrictions.replace(/\|/g, ', ') };
+  const RU = { insignia: 'государственный символ', trademarked: 'товарный знак', personality: 'права на образ человека', ngo: 'символ организации', 'coat of arms': 'герб' };
+  const rList = R.split('|').map(x => x.trim()).filter(Boolean);
+  const rText = rList.map(x => RU[x] || x).join(', ');
+  if (rList.some(x => x !== 'insignia')) return { lic: 'red', note: 'Ограничения на Commons: ' + rText };
   if (ORG.test(name || '')) return { lic: 'red', note: 'Эмблема или знак организации: продажа на стоках рискованна' };
-  if (/public domain|^pd\b|^pd-|cc0|cc-zero|no restrictions/.test(L)) return { lic: 'green', note: 'Общественное достояние (' + meta.license + ')' };
+  const ins = rList.includes('insignia') ? '. Пометка «государственный символ»: изображай без искажений' : '';
+  if (/public domain|^pd\b|^pd-|cc0|cc-zero|no restrictions/.test(L)) return { lic: ins ? 'yellow' : 'green', note: 'Общественное достояние (' + meta.license + ')' + ins };
   if (/by-sa|gfdl|share ?alike/.test(L)) return { lic: 'yellow', note: meta.license + ': для продажи на стоках рискованно' };
   if (/cc[- ]?by|attribution/.test(L)) return { lic: 'yellow', note: meta.license + ': нужна атрибуция автора' };
   return { lic: 'red', note: 'Лицензия неясна: ' + (meta.license || 'не указана') };
@@ -153,7 +157,7 @@ async function scan() {
           const i = p.imageinfo?.[0];
           if (i?.mime !== 'image/svg+xml' || !i.url) continue;
           const key = i.sha1 || i.url;
-          if (found.has(key)) continue;
+          if (found.has(key) || [...found.values()].some(f => f.page === i.descriptionurl)) continue;
           const m = i.extmetadata || {};
           const name = p.title.replace(/^[^:]+:/, '').replace(/\.svg$/i, '');
           found.set(key, {
@@ -161,7 +165,9 @@ async function scan() {
             meta: { source: 'commons', page: i.descriptionurl, url: i.url, author: plain(m.Artist?.value), license: plain(m.LicenseShortName?.value), licenseUrl: m.LicenseUrl?.value || '', restrictions: plain(m.Restrictions?.value), categories: plain(m.Categories?.value) },
           });
         }
-        cont = r.continue;
+        // only follow continuation of the listing itself, not of file history (iistart = old versions)
+        cont = r.continue ? Object.fromEntries(Object.entries(r.continue).filter(([k]) => k !== 'iistart')) : null;
+        if (cont && !Object.keys(cont).some(k => k !== 'continue')) cont = null;
       } while (cont);
     }
     state.results = [...found.values()].sort((a, b) => collator.compare(a.name, b.name));
@@ -463,6 +469,8 @@ $('texDelete').onclick = async () => {
   $('texSel').value = ''; renderTexOptions(); saveSettings(); loadTexture('');
 };
 $('gradients').onchange = () => { saveSettings(); queuePrepare(); };
+const syncBg = () => { $('bgColor').hidden = $('bgMode').value !== 'color'; };
+$('bgMode').addEventListener('change', syncBg);
 document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName').forEach(el => { if (!el.onchange) el.addEventListener('change', saveSettings); });
 
 /* ---------------- start ---------------- */
@@ -476,6 +484,7 @@ document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName'
     if (s && s.texSel) $('texSel').value = [...$('texSel').options].some(o => o.value === s.texSel) ? s.texSel : '';
     state.items = (items || []).sort((a, b) => (a.order || 0) - (b.order || 0));
   } catch (e) { toast('Хранилище браузера недоступно: набор не сохранится после перезагрузки'); }
+  syncBg();
   renderSet();
   try { await call({ type: 'init' }); } catch (e) { toast('Не загрузилось ядро обработки: ' + e.message, 8000); return; }
   if ($('texSel').value) loadTexture($('texSel').value);
