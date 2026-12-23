@@ -13,7 +13,7 @@ button:disabled{opacity:.5;cursor:default}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
 button.primary:hover{filter:brightness(1.08)}
 button.danger{color:var(--bad)}
-button.big{padding:8px 18px;font-weight:600}
+button.big{padding:8px 18px;font-weight:600;white-space:nowrap}
 button.small,.small button{padding:4px 9px;font-size:13px}
 input[type=number],input[type=search],input:not([type]),select,textarea{border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff}
 textarea{width:100%;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
@@ -36,7 +36,7 @@ h2{font-size:14px;margin:0 0 10px;font-weight:650}
 .file{position:relative;display:inline-block;border:1px dashed #bdb9ae;border-radius:8px;padding:6px 12px;cursor:pointer;color:var(--muted);font-size:13px}
 .file.wide{display:block;text-align:center}
 .file input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px;margin-top:8px;max-height:320px;overflow:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px;margin-top:8px;max-height:230px;overflow:auto}
 .grid .it{border:1px solid var(--line);border-radius:7px;padding:4px;cursor:pointer;position:relative;background:#fafaf8;user-select:none}
 .grid .it.sel{border-color:var(--acc);background:var(--acc2)}
 .grid .it.in{opacity:.45}

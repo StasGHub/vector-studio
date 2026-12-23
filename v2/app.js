@@ -61,7 +61,7 @@ function licence(meta, name) {
   if (rList.some(x => x !== 'insignia')) return { lic: 'red', note: 'Ограничения на Commons: ' + rText };
   if (ORG.test(name || '')) return { lic: 'red', note: 'Эмблема или знак организации: продажа на стоках рискованна' };
   const ins = rList.includes('insignia') ? '. Пометка «государственный символ»: изображай без искажений' : '';
-  if (/public domain|^pd\b|^pd-|cc0|cc-zero|no restrictions/.test(L)) return { lic: ins ? 'yellow' : 'green', note: 'Общественное достояние (' + meta.license + ')' + ins };
+  if (/public domain|^pd\b|^pd-|cc0|cc-zero|no restrictions/.test(L)) return { lic: 'green', note: 'Общественное достояние (' + meta.license + ')' + ins };
   if (/by-sa|gfdl|share ?alike/.test(L)) return { lic: 'yellow', note: meta.license + ': для продажи на стоках рискованно' };
   if (/cc[- ]?by|attribution/.test(L)) return { lic: 'yellow', note: meta.license + ': нужна атрибуция автора' };
   return { lic: 'red', note: 'Лицензия неясна: ' + (meta.license || 'не указана') };
@@ -70,18 +70,18 @@ const ISO = /iso[ _-]?7010|iso[ _-]?3864|safety[ _]sign|\b[EFMPW]\d{3}\b/i;
 const isISO = (name, cats) => ISO.test(name || '') || ISO.test(cats || '');
 
 /* ---------------- similarity (dHash of a small render) ---------------- */
+/** Tiny colour thumbnail (16×10 RGB) used to spot near-identical works. */
 function dhash(svgText) {
   return new Promise(resolve => {
     const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml' }));
     const img = new Image();
     img.onload = () => {
       try {
-        const c = document.createElement('canvas'); c.width = 9; c.height = 8;
-        const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, 9, 8); x.drawImage(img, 0, 0, 9, 8);
-        const d = x.getImageData(0, 0, 9, 8).data; let bits = '';
-        const L = i => d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11;
-        for (let y = 0; y < 8; y++) for (let k = 0; k < 8; k++) bits += L((y * 9 + k) * 4) > L((y * 9 + k + 1) * 4) ? '1' : '0';
-        resolve(bits);
+        const W = 16, H = 10, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.drawImage(img, 0, 0, W, H);
+        const d = x.getImageData(0, 0, W, H).data; let out = '';
+        for (let i = 0; i < W * H; i++) out += String.fromCharCode(48 + (d[i * 4] >> 4), 48 + (d[i * 4 + 1] >> 4), 48 + (d[i * 4 + 2] >> 4));
+        resolve(out);
       } catch (e) { resolve(''); }
       URL.revokeObjectURL(url);
     };
@@ -89,7 +89,8 @@ function dhash(svgText) {
     img.src = url;
   });
 }
-const hamming = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
+/** mean colour difference per channel, 0–15 scale */
+const hamming = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) n += Math.abs(a.charCodeAt(i) - b.charCodeAt(i)); return n / a.length; };
 async function hashText(t) {
   const b = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(t));
   return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -142,6 +143,15 @@ async function scan() {
   let sources;
   try { sources = [...new Map(lines.map(l => { const s = wikiSource(l); return [s.key, s]; })).values()]; }
   catch (e) { return toast(e.message); }
+  // single files on Commons go out in batches of 50 titles per request
+  const files = sources.filter(s => s.host === 'commons.wikimedia.org' && s.queries[0].titles);
+  if (files.length > 1) {
+    sources = sources.filter(s => !files.includes(s));
+    for (let i = 0; i < files.length; i += 50) {
+      const part = files.slice(i, i + 50);
+      sources.push({ host: 'commons.wikimedia.org', name: 'Файлы ' + (i + 1) + '–' + (i + part.length), key: 'files' + i, queries: [{ titles: part.map(s => s.queries[0].titles).join('|'), redirects: '1' }] });
+    }
+  }
   scanAbort = new AbortController();
   const signal = scanAbort.signal;
   $('wmFind').disabled = true; $('wmStop').hidden = false;
@@ -257,7 +267,7 @@ function findSimilar() {
   for (let a = 0; a < items.length; a++) for (let b = a + 1; b < items.length; b++) {
     const A = items[a], B = items[b];
     if (A.sha1 && A.sha1 === B.sha1) { B.dup = A.caption; continue; }
-    if (A.hash && B.hash && A.hash.length === 64 && hamming(A.hash, B.hash) <= 4) { B.similar = B.similar || A.caption; A.similar = A.similar || B.caption; }
+    if (A.hash && B.hash && A.hash.length === 480 && B.hash.length === 480 && hamming(A.hash, B.hash) < 0.8) { B.similar = B.similar || A.caption; A.similar = A.similar || B.caption; }
   }
 }
 function renderSet() {
@@ -401,7 +411,7 @@ function renderAudit(audit, rep) {
   const items = state.items;
   const red = items.filter(i => i.lic === 'red'), yellow = items.filter(i => i.lic === 'yellow'), grey = items.filter(i => i.lic === 'grey');
   if (red.length) w.push(['bad', 'Красная лицензия или эмблема: ' + red.map(i => i.caption).join(', ')]);
-  if (yellow.length) w.push(['', 'CC BY / BY-SA, нужна атрибуция или риск: ' + yellow.map(i => i.caption).join(', ')]);
+  if (yellow.length) w.push(['', 'Жёлтая лицензия (CC BY или BY-SA): нужна атрибуция, для продажи рискованно. ' + yellow.map(i => i.caption).join(', ')]);
   if (grey.length) w.push(['', 'Свои файлы, лицензию проверь сам: ' + grey.length]);
   const iso = items.filter(i => i.iso);
   if (iso.length) w.push(['bad', 'Знаки ISO 7010: Zoonar такие отклонял. ' + iso.map(i => i.caption).join(', ')]);
@@ -489,4 +499,6 @@ document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName'
   try { await call({ type: 'init' }); } catch (e) { toast('Не загрузилось ядро обработки: ' + e.message, 8000); return; }
   if ($('texSel').value) loadTexture($('texSel').value);
   queuePrepare();
+  for (const it of state.items) if (!it.hash || it.hash.length !== 480) { it.hash = await dhash(it.svg); DB.put('items', strip(it)).catch(() => {}); }
+  renderSet();
 })();
