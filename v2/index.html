@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vector Studio 2 — этап 1</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 1 · пачка и чистый SVG</span></div>
+  <nav class="steps">
+    <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Текстура</span><span>5 Проверка</span>
+  </nav>
+  <a class="old" href="../" title="Старая версия продолжает работать">Старая версия ↗</a>
+</header>
+
+<main class="app">
+  <!-- LEFT: import + set -->
+  <section class="col left">
+    <div class="card">
+      <h2>1. Импорт из Wikimedia Commons</h2>
+      <textarea id="wmInput" rows="4" spellcheck="false" placeholder="По строке: категория, ссылка или имя файла&#10;Category:SVG flags of Africa&#10;https://commons.wikimedia.org/wiki/File:Flag_of_France.svg&#10;Flag of Japan.svg"></textarea>
+      <div class="row">
+        <button id="wmFind" class="primary">Найти</button>
+        <button id="wmStop" hidden>Стоп</button>
+        <label class="file">Свои SVG<input id="localFiles" type="file" accept=".svg,image/svg+xml" multiple></label>
+      </div>
+      <div id="wmStatus" class="status"></div>
+      <div id="wmBar" class="row small" hidden>
+        <button id="wmAll">Выбрать все</button><button id="wmNone">Снять</button>
+        <input id="wmFilter" type="search" placeholder="Фильтр по имени">
+        <button id="wmAdd" class="primary">Добавить в набор</button>
+      </div>
+      <div id="wmGrid" class="grid"></div>
+    </div>
+
+    <div class="card grow">
+      <h2>2. Набор <span id="setCount" class="muted"></span></h2>
+      <div class="row small">
+        <label class="chk"><input id="stripPrefix" type="checkbox" checked> Убирать «Flag of» из подписей</label>
+      </div>
+      <div class="row small">
+        <button id="setSort">Сортировать по подписи</button>
+        <button id="setClear" class="danger">Очистить набор</button>
+      </div>
+      <div id="setSummary" class="summary"></div>
+      <ol id="setList" class="set"></ol>
+    </div>
+  </section>
+
+  <!-- CENTER: preview -->
+  <section class="col center">
+    <div class="previewbar">
+      <button id="build" class="primary big">Собрать лист</button>
+      <div class="progress"><div id="progress"></div></div>
+      <span id="buildInfo" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="zoomFit" title="Вписать">Вписать</button>
+      <button id="zoom100" title="100%">100%</button>
+    </div>
+    <div id="previewWrap" class="preview fit">
+      <div id="previewEmpty" class="empty">Добавь работы в набор и нажми «Собрать лист».<br>Обработка идёт в фоне, страница не подвисает.</div>
+      <img id="preview" alt="" hidden>
+    </div>
+  </section>
+
+  <!-- RIGHT: settings + checks -->
+  <section class="col right">
+    <div class="card">
+      <h2>3. Сетка и подписи</h2>
+      <div class="form">
+        <label>Колонок <input id="cols" type="number" min="0" max="40" value="0"><small>0 = авто</small></label>
+        <label>Пропорция ячейки
+          <select id="ratio"><option value="1.5">3 : 2</option><option value="2">2 : 1</option><option value="1.6667">5 : 3</option><option value="1.3333">4 : 3</option><option value="1">1 : 1</option></select>
+        </label>
+        <label>Ширина ячейки, px <input id="cellW" type="number" min="100" max="4000" step="10" value="600"></label>
+        <label>Промежуток, px <input id="gap" type="number" min="0" max="1000" step="5" value="60"></label>
+        <label>Поля, px <input id="margin" type="number" min="0" max="2000" step="10" value="120"></label>
+        <label class="chk"><input id="captions" type="checkbox" checked> Подписи (в кривых)</label>
+        <label>Размер подписи, px <input id="capSize" type="number" min="8" max="300" value="40"></label>
+        <label>Цвет подписи <input id="capColor" type="color" value="#1a1a1a"></label>
+        <label>Фон
+          <select id="bgMode"><option value="none">Прозрачный</option><option value="white">Белый</option><option value="color">Цвет</option></select>
+          <input id="bgColor" type="color" value="#f4f1ea">
+        </label>
+        <label class="chk"><input id="fit" type="checkbox" checked> Подгонять артборд под Adobe (16–60 МП)</label>
+        <label class="chk"><input id="centerLast" type="checkbox" checked> Центрировать последний ряд</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>4. Текстура (вырезание)</h2>
+      <div class="form">
+        <label>Текстура <select id="texSel"><option value="">Без текстуры</option><option value="proc">Тестовые царапины</option></select></label>
+        <label class="file wide">Загрузить свою (SVG, PNG, JPG)<input id="texFile" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/*"></label>
+        <label>Что вырезать
+          <select id="texSide"><option value="auto">Авто</option><option value="dark">Тёмное</option><option value="light">Светлое</option></select>
+        </label>
+        <label>Порог для PNG/JPG <input id="texThr" type="range" min="0.1" max="0.9" step="0.05" value="0.5"></label>
+        <label>Размер плитки, ячеек <input id="texSize" type="number" min="0.2" max="10" step="0.1" value="1.6"></label>
+        <label>Поворот <select id="texRot"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+        <label class="chk"><input id="cutCaptions" type="checkbox"> Вырезать и подписи</label>
+        <button id="texDelete" class="danger small" hidden>Удалить эту текстуру</button>
+      </div>
+      <div id="texPreview" class="texprev"></div>
+      <div id="texInfo" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2>Цвет и точность</h2>
+      <div class="form">
+        <label class="chk"><input id="gradients" type="checkbox"> Сохранять градиенты (без прозрачности)</label>
+        <small class="note">По умолчанию градиенты становятся плоским средним цветом, а прозрачность смешивается с цветом под ней. Так цвета сливаются в один контур и файл легче.</small>
+        <label>Знаков после запятой <select id="dec"><option value="0">0</option><option value="1" selected>1</option><option value="2">2</option></select></label>
+        <label>Удалять кусочки меньше, px² <input id="minArea" type="number" min="0" max="50" step="0.1" value="0.5"></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. Проверка Adobe Stock</h2>
+      <ul id="audit" class="audit"><li class="muted">Появится после сборки</li></ul>
+      <div id="warnings" class="warnings"></div>
+      <div class="row">
+        <input id="fileName" value="vector-set" spellcheck="false">
+        <button id="download" class="primary" disabled>Скачать SVG</button>
+      </div>
+      <small class="note">SVG Adobe Stock принимает напрямую. EPS 10 для других стоков сделает скрипт Illustrator на этапе 3.</small>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

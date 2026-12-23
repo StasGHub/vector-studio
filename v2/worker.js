@@ -1,0 +1,105 @@
+/* Vector Studio v2 — background worker: all geometry happens here, the page stays responsive. */
+importScripts('vendor/pathkit.js', 'vendor/opentype.min.js', 'core.js');
+
+let ready = null;
+const cache = new Map();   // key -> prepared item
+const textures = new Map(); // id -> tile
+
+function init() {
+  if (ready) return ready;
+  ready = (async () => {
+    const PK = await PathKitInit({ locateFile: f => 'vendor/' + f });
+    VS.setPathKit(PK);
+    const fonts = [];
+    for (const f of ['vendor/fonts/inter-latin-700-normal.woff', 'vendor/fonts/inter-latin-ext-700-normal.woff', 'vendor/fonts/inter-cyrillic-700-normal.woff']) {
+      try { const buf = await (await fetch(f)).arrayBuffer(); fonts.push(opentype.parse(buf)); } catch (e) { /* captions fall back to latin only */ }
+    }
+    VS.setFonts(fonts);
+    return true;
+  })();
+  return ready;
+}
+
+const keyOf = (id, grad) => id + (grad ? '|g' : '');
+function drop(key) {
+  const p = cache.get(key);
+  if (!p) return;
+  for (const g of p.groups) { try { g.path.delete(); } catch (e) {} if (g.vis) try { g.vis.delete(); } catch (e) {} }
+  cache.delete(key);
+}
+function tilePreview(t) {
+  const k = 240 / Math.max(t.w, t.h);
+  const s = VS.serialize(t.mask, [k, 0, 0, k, 0, 0], 1, 0.3);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Math.round(t.w * k)} ${Math.round(t.h * k)}"><rect width="100%" height="100%" fill="#fff"/><path fill-rule="evenodd" fill="#222" d="${s.d}"/></svg>`;
+}
+
+onmessage = async ev => {
+  const m = ev.data, reply = (o, tr) => postMessage(Object.assign({ rid: m.rid }, o), tr || []);
+  try {
+    await init();
+    if (m.type === 'init') return reply({ ok: true });
+    if (m.type === 'prepare') {
+      const key = keyOf(m.id, m.gradients);
+      if (!cache.has(key)) {
+        VS.resetOpFailures();
+        const t0 = Date.now();
+        const p = VS.prepare(m.svg, { gradients: !!m.gradients });
+        p.ms = Date.now() - t0;
+        p.opFail = VS.opFailures();
+        cache.set(key, p);
+      }
+      const p = cache.get(key);
+      return reply({ ok: true, id: m.id, vb: p.vb, colors: p.groups.length, stats: p.stats, ms: p.ms, opFail: p.opFail });
+    }
+    if (m.type === 'forget') { for (const id of m.ids) { drop(keyOf(id, false)); drop(keyOf(id, true)); } return reply({ ok: true }); }
+    if (m.type === 'texture') {
+      const old = textures.get(m.id);
+      if (old) { old.mask.delete(); textures.delete(m.id); }
+      let t;
+      if (m.kind === 'procedural') t = VS.proceduralTexture(m.seed || 7, m.density || 1.5);
+      else if (m.kind === 'svg') t = VS.svgTexture(m.svg, m.side);
+      else if (m.kind === 'raster') t = VS.rasterTexture(m.image, m.side, m.threshold);
+      else throw new Error('Неизвестный тип текстуры');
+      textures.set(m.id, t);
+      const parts = t.mask.toCmds().filter(c => c[0] === 0).length;
+      return reply({ ok: true, id: m.id, w: t.w, h: t.h, side: t.side, parts, preview: tilePreview(t) });
+    }
+    if (m.type === 'build') {
+      const o = m.options;
+      const entries = [];
+      for (const e of m.entries) {
+        const p = cache.get(keyOf(e.id, o.gradients));
+        if (p) entries.push({ id: e.id, caption: e.caption, name: e.name, prep: p });
+      }
+      if (!entries.length) throw new Error('В наборе нет готовых работ');
+      let texture = null, rotated = null;
+      if (o.texture && textures.has(o.texture.id)) {
+        let tile = textures.get(o.texture.id);
+        if (o.texture.rotate) { rotated = VS.rotateTile(tile, o.texture.rotate); tile = rotated; }
+        // scale: tile width as a share of one cell width
+        texture = { tile, scale: 1, ox: 0, oy: 0, _rel: o.texture.size || 1 };
+      }
+      // first pass for layout to know the cell size
+      const L = VS.layout(entries.map(e => e.prep), o);
+      if (texture) {
+        const cellW = L.cells[0] ? L.cells[0].w : 600;
+        texture.scale = cellW * texture._rel / texture.tile.w;
+        texture.ox = L.cells[0] ? L.cells[0].x : 0; texture.oy = L.cells[0] ? L.cells[0].y : 0;
+      }
+      VS.resetOpFailures();
+      const t0 = Date.now();
+      let last = 0;
+      const res = VS.buildSheet(entries, Object.assign({}, o, { texture }), (i, n) => {
+        const now = Date.now(); if (now - last > 150 || i === n) { last = now; postMessage({ rid: m.rid, progress: i / n }); }
+      });
+      if (rotated) rotated.mask.delete();
+      res.report.ms = Date.now() - t0;
+      res.report.opFail = VS.opFailures();
+      const audit = VS.audit(res.svg, res.report);
+      return reply({ ok: true, svg: res.svg, report: res.report, audit });
+    }
+    throw new Error('Неизвестная команда ' + m.type);
+  } catch (e) {
+    reply({ ok: false, error: e && e.message || String(e) });
+  }
+};
