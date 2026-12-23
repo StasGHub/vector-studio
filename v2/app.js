@@ -450,7 +450,7 @@ function renderAudit(audit, rep) {
   const items = state.items;
   const red = items.filter(i => i.lic === 'red'), yellow = items.filter(i => i.lic === 'yellow'), grey = items.filter(i => i.lic === 'grey');
   if (red.length) w.push(['bad', 'Красная лицензия или эмблема: ' + red.map(i => i.caption).join(', ')]);
-  if (yellow.length) w.push(['', 'Жёлтая лицензия (CC BY или BY-SA): нужна атрибуция, для продажи рискованно. ' + yellow.map(i => i.caption).join(', ')]);
+  if (yellow.length) w.push(['', 'Жёлтая пометка (CC BY/BY-SA с атрибуцией или особая пометка на Commons, подробности при наведении на точку): проверь перед продажей. ' + yellow.map(i => i.caption).join(', ')]);
   if (grey.length) w.push(['', 'Свои файлы, лицензию проверь сам: ' + grey.length]);
   const iso = items.filter(i => i.iso);
   if (iso.length) w.push(['bad', 'Знаки ISO 7010: Zoonar такие отклонял. ' + iso.map(i => i.caption).join(', ')]);
