@@ -638,7 +638,7 @@ async function singles() {
   try {
     const used = new Set();
     const byId = new Map();
-    const entries = ready.map(i => { const stem = VSMeta.stem(i.caption || i.name, used); byId.set(i.id, { it: i, stem }); return { id: i.id, caption: i.caption, name: i.name, stem }; });
+    const entries = ready.map(i => { const subj = VSMeta.subject(i.caption, i.name), stem = VSMeta.stem(subj, used); byId.set(i.id, { it: i, stem, subj }); return { id: i.id, caption: i.caption, name: i.name, stem }; });
     const o = options();
     const keep = $('sgStyle').checked;
     o.single = { keepStyle: keep, captions: $('sgCaptions').checked };
@@ -651,12 +651,12 @@ async function singles() {
     const rows = [], jobs = [], fails = [], errors = [], rerolls = [], close = [], nonEn = [], yellow = [];
     let total = 0;
     for (const f of r.files) {
-      const { it, stem } = byId.get(f.id);
+      const { it, stem, subj } = byId.get(f.id);
       if (f.error) { errors.push(it.caption + ': ' + f.error); continue; }
       await zip.add('files/' + stem + '.svg', f.svg);
       total += f.bytes;
       jobs.push([stem + '.svg', f.W, f.H, true]);
-      const meta = VSMeta.metadata({ caption: it.caption, colors: f.colors, categories: it.meta && it.meta.categories, texture: !!o.texture,
+      const meta = VSMeta.metadata({ caption: subj, colors: f.colors, categories: it.meta && it.meta.categories, texture: !!o.texture,
         shape: st.shape, card: !!(st.card && st.card.on), frame: !!(st.frame && st.frame.on), shadow: !!(st.shadow && st.shadow.on), captioned: o.single.captions }, { extra, category });
       rows.push({ file: stem + '.' + ext, eps: stem + '.eps', caption: it.caption, meta, source: it.meta, licCheck: it.note, seed: f.seed, sim: f.sim });
       if (f.bad.length) fails.push(it.caption + ' (' + f.bad.join(', ') + ')');

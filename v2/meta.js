@@ -27,6 +27,13 @@ function stem(caption, used) {
   return k;
 }
 M.stem = stem;
+/** The caption to describe: a caption with "Flag of" cut off gets it back when the source file was a flag. */
+function subject(caption, name) {
+  const c = String(caption || '').trim(), n = String(name || '').replace(/^(file|image):/i, '').replace(/_/g, ' ');
+  if (c && !/\bflag\b/i.test(c) && /^flag of /i.test(n)) return 'Flag of ' + (/^the /i.test(n.slice(8)) && !/^the /i.test(c) ? 'the ' : '') + c;
+  return c || n.replace(/\.svg$/i, '');
+}
+M.subject = subject;
 
 /* ---------- colours ---------- */
 function hexRgb(hex) { const h = hex.replace('#', ''); const v = parseInt(h.length === 3 ? h.replace(/./g, c => c + c) : h, 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
