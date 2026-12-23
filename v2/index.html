@@ -8,9 +8,9 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 3 · отдельные файлы, CSV и EPS</span></div>
+  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 4 · форматы, формы, деформации</span></div>
   <nav class="steps">
-    <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Оформление</span><span>5 Текстура</span><span>6 Проверка</span><span>7 Файлы</span>
+    <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Формат</span><span>5 Деформация</span><span>6 Оформление</span><span>7 Текстура</span><span>8 Проверка</span><span>9 Файлы</span>
   </nav>
   <a class="old" href="../" title="Старая версия продолжает работать">Старая версия ↗</a>
 </header>
@@ -44,7 +44,21 @@
         <button id="setSort">Сортировать по подписи</button>
         <button id="setClear" class="danger">Очистить набор</button>
       </div>
+      <div class="row small">
+        <button id="setSave" title="Один файл с исходниками, готовой обработкой, подписями и настройками">Сохранить архив набора</button>
+        <label class="file">Открыть архив<input id="setOpen" type="file" accept=".vsset,application/gzip"></label>
+      </div>
       <div id="setSummary" class="summary"></div>
+      <div class="row small picks">
+        <button id="pickAll" class="small">Выбрать все</button><button id="pickNone" class="small">Снять</button>
+        <span id="pickCount" class="muted"></span>
+      </div>
+      <div id="pickBar" class="pickbar" hidden>
+        <label>Форма <select id="pkShape"></select></label>
+        <label>Наклейка <select id="pkSticker"><option value="">как у всех</option><option value="1">да</option><option value="0">нет</option></select></label>
+        <label>Деформация <select id="pkWarp"></select></label>
+        <div class="row small"><button id="pkDetect" title="Найти, какой формы знак на артборде: круг, треугольник, квадрат">Определить форму</button><button id="pkReset">Сбросить своё</button></div>
+      </div>
       <ol id="setList" class="set"></ol>
     </div>
   </section>
@@ -76,9 +90,6 @@
       <h2>3. Сетка и подписи</h2>
       <div class="form">
         <label>Колонок <input id="cols" type="number" min="0" max="40" value="0"><small>0 = авто</small></label>
-        <label>Пропорция ячейки
-          <select id="ratio"><option value="1.5">3 : 2</option><option value="2">2 : 1</option><option value="1.6667">5 : 3</option><option value="1.3333">4 : 3</option><option value="1">1 : 1</option></select>
-        </label>
         <label>Ширина ячейки, px <input id="cellW" type="number" min="100" max="4000" step="10" value="600"></label>
         <label>Промежуток, px <input id="gap" type="number" min="0" max="1000" step="5" value="60"></label>
         <label>Поля, px <input id="margin" type="number" min="0" max="2000" step="10" value="120"></label>
@@ -91,7 +102,47 @@
     </div>
 
     <div class="card">
-      <h2>4. Оформление</h2>
+      <h2>4. Формат и форма</h2>
+      <div class="form">
+        <label>Формат
+          <select id="ratio"><option value="0">Оригинальный</option><option value="1.5">3 : 2</option><option value="2">2 : 1</option><option value="1.6667">5 : 3</option><option value="1.3333">4 : 3</option><option value="1.7778">16 : 9</option><option value="1">1 : 1</option><option value="custom">Свой</option></select>
+        </label>
+        <div class="row num" data-when="ratio=custom"><input id="rw" type="number" min="1" max="100" value="3"> × <input id="rh" type="number" min="1" max="100" value="2"></div>
+        <label data-when="ratio!=0">Подгонка
+          <select id="fitMode"><option value="smart">Умная: полосы тянутся, гербы и звёзды нет</option><option value="contain">Вписать целиком</option><option value="cover">Заполнить с обрезкой</option><option value="stretch">Растянуть</option></select>
+        </label>
+        <label data-when="fitMode=contain|cover">Выравнивание
+          <select id="align"><option value="smart">Умное</option><option value="center">По центру</option><option value="left">Слева</option><option value="right">Справа</option><option value="top">Сверху</option><option value="bottom">Снизу</option></select>
+        </label>
+        <small class="note" data-when="ratio=0">Работы остаются в своих пропорциях, ячейки 3 : 2.</small>
+        <h3>Форма</h3>
+        <div id="shapePick" class="shapepick"></div>
+        <select id="shape" hidden></select>
+        <label data-when="shape=round|square|soft|rounded">Радиус углов, px <input id="radius" type="number" min="0" max="300" value="30"></label>
+        <small class="note">Круг, квадрат, щит и другие формы с постоянными пропорциями всегда заполняются целиком. Знаки на квадратном артборде лучше выделить в наборе и нажать «Определить форму».</small>
+        <h3>Наклейка</h3>
+        <label class="chk"><input id="stOn" type="checkbox"> Белый край по контуру рисунка</label>
+        <div class="sub" data-when="stOn">
+          <label>Толщина, px <input id="stW" type="number" min="2" max="120" value="16"></label>
+          <label>Цвет края <input id="stColor" type="color" value="#ffffff"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>5. Деформация</h2>
+      <div class="form">
+        <label>Эффект <select id="wpType"></select></label>
+        <div class="sub" data-when="wpType!=off">
+          <label>Сила, % <input id="wpPow" type="range" min="5" max="100" step="5" value="50"></label>
+          <label class="chk"><input id="wpRev" type="checkbox"> Зеркально</label>
+        </div>
+        <small class="note">Деформация гнёт рисунок, рамку, наклейку и тень вместе. Подписи и карточки остаются ровными.</small>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>6. Оформление</h2>
       <div class="form">
         <label>Мой стиль <select id="styleSel"><option value="">— не выбран —</option></select></label>
         <div class="row small btns">
@@ -111,11 +162,10 @@
           <label>Цвет подзаголовка <input id="hdSubColor" type="color" value="#666666"></label>
           <label>Акцент <select id="hdBand"><option value="none">Нет</option><option value="line">Линия под заголовком</option><option value="band">Полоса во всю ширину</option></select></label>
           <label data-when="hdBand!=none">Цвет акцента <input id="hdBandColor" type="color" value="#e63946"></label>
+          <label>Украшение <select id="hdDeco"><option value="none">Нет</option><option value="stripes">Лента из цветов набора</option><option value="wave">Волны из цветов набора</option><option value="parade">Ряд мини-работ</option><option value="confetti">Фигуры вокруг заголовка</option><option value="blocks">Фигуры по бокам</option><option value="frame">Двойная рамка</option></select></label>
         </div>
 
         <h3>Работы</h3>
-        <label>Форма <select id="shape"><option value="rect">Как есть</option><option value="rounded">Скруглённые углы</option><option value="square">Квадрат</option><option value="circle">Круг (значок)</option></select></label>
-        <label data-when="shape=rounded|square">Радиус углов, px <input id="radius" type="number" min="0" max="300" value="30"></label>
         <label class="chk"><input id="frOn" type="checkbox"> Рамка</label>
         <div class="sub" data-when="frOn">
           <label>Толщина, px <input id="frW" type="number" min="1" max="200" value="12"></label>
@@ -145,7 +195,7 @@
     </div>
 
     <div class="card">
-      <h2>5. Текстура (вырезание)</h2>
+      <h2>7. Текстура (вырезание)</h2>
       <div class="form">
         <label>Текстура <select id="texSel"><option value="">Без текстуры</option><option value="proc">Тестовые царапины</option></select></label>
         <label class="file wide">Загрузить свою (SVG, PNG, JPG)<input id="texFile" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/*"></label>
@@ -173,17 +223,17 @@
     </div>
 
     <div class="card">
-      <h2>6. Проверка Adobe Stock</h2>
+      <h2>8. Проверка Adobe Stock</h2>
       <ul id="audit" class="audit"><li class="muted">Появится после сборки</li></ul>
       <div id="warnings" class="warnings"></div>
       <div class="row">
         <input id="fileName" value="vector-set" spellcheck="false">
         <button id="download" class="primary" disabled>Скачать SVG</button>
       </div>
-      <small class="note">SVG Adobe Stock принимает напрямую. EPS 10 для других стоков делает скрипт Illustrator из архива отдельных файлов (карточка 7).</small>
+      <small class="note">SVG Adobe Stock принимает напрямую. EPS 10 для других стоков делает скрипт Illustrator из архива отдельных файлов (карточка 9).</small>
     </div>
     <div class="card">
-      <h2>7. Отдельные файлы и метаданные</h2>
+      <h2>9. Отдельные файлы и метаданные</h2>
       <div class="form">
         <label class="chk"><input id="sgStyle" type="checkbox" checked> Оформление как на листе (форма, рамка, тень, фон)</label>
         <label class="chk"><input id="sgCaptions" type="checkbox"> Подпись на каждом файле</label>
@@ -206,6 +256,7 @@
 </main>
 
 <div id="toast" class="toast" hidden></div>
+<script src="core.js"></script>
 <script src="meta.js"></script>
 <script src="zip.js"></script>
 <script src="eps.js"></script>

@@ -4,6 +4,7 @@ importScripts('vendor/pathkit.js', 'vendor/opentype.min.js', 'core.js');
 let ready = null;
 const cache = new Map();   // key -> prepared item
 const textures = new Map(); // id -> tile
+const srcs = new Map(); // id -> svg text, for re-proportioned copies
 
 function init() {
   if (ready) return ready;
@@ -21,6 +22,38 @@ function init() {
 }
 
 const keyOf = (id, grad) => id + (grad ? '|g' : '');
+/** Prepared artwork as plain data, so the page can keep it and skip the work next time (flat colours only). */
+function pack(p) {
+  if (p.groups.some(g => g.grad)) return null;
+  const ft = q => q.getFillType() === VS.PK().FillType.EVENODD ? 1 : 0;
+  return JSON.stringify({ v: 1, vb: p.vb, focus: p.focus, stats: p.stats, stacked: p.stacked,
+    groups: p.groups.map(g => ({ key: g.key, hex: g.hex, c: g.color, d: g.path.toSVGString(), f: ft(g.path), vd: g.vis ? g.vis.toSVGString() : null, vf: g.vis ? ft(g.vis) : 0 })) });
+}
+function unpack(txt) {
+  const o = JSON.parse(txt), PK = VS.PK();
+  if (o.v !== 1) throw new Error('old pack');
+  const mk = (d, f) => { const q = PK.FromSVGString(d); q.setFillType(f ? PK.FillType.EVENODD : PK.FillType.WINDING); return q; };
+  return { vb: o.vb, focus: o.focus, stats: o.stats, stacked: o.stacked, smart: null,
+    groups: o.groups.map(g => ({ key: g.key, color: g.c, hex: g.hex, grad: null, path: mk(g.d, g.f), vis: g.vd ? mk(g.vd, g.vf) : null })) };
+}
+/** The prepared artwork to draw: the plain one, or a copy re-proportioned for the smart fit. */
+function prepFor(e, o, ratioFor) {
+  const base = cache.get(keyOf(e.id, o.gradients));
+  if (!base) return null;
+  const ov = e.ov || {};
+  const mode = ov.mode || (o.ratio > 0 ? o.mode : 'contain');
+  if (mode !== 'smart' || ov.box || !srcs.has(e.id)) return base;
+  const shape = ov.shape || (o.style && o.style.shape) || 'rect';
+  const R = ratioFor(shape);
+  const radius = 0;
+  const key = keyOf(e.id, o.gradients) + '|s' + R.toFixed(3) + '|' + VS.normShape(shape);
+  if (!cache.has(key)) {
+    const p = VS.prepare(srcs.get(e.id), { gradients: !!o.gradients, smart: { ratio: R, shape, radius } });
+    p.focus = base.focus;
+    cache.set(key, p);
+  }
+  return cache.get(key);
+}
 function drop(key) {
   const p = cache.get(key);
   if (!p) return;
@@ -40,6 +73,7 @@ onmessage = async ev => {
     await init();
     if (m.type === 'init') return reply({ ok: true });
     if (m.type === 'prepare') {
+      srcs.set(m.id, m.svg);
       const key = keyOf(m.id, m.gradients);
       if (!cache.has(key)) {
         VS.resetOpFailures();
@@ -55,9 +89,22 @@ onmessage = async ev => {
       let body = '';
       for (const g of p.groups) { const r = VS.serialize(g.path, [k, 0, 0, k, -x * k, -y * k], 2, 0); if (r.d) body += `<path fill="${g.hex || VS.toHex(g.color)}" fill-rule="evenodd" d="${r.d}"/>`; }
       const preview = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="${+(h * k).toFixed(2)}" viewBox="0 0 160 ${+(h * k).toFixed(2)}">${body}</svg>`;
-      return reply({ ok: true, id: m.id, vb: p.vb, colors: p.groups.length, stats: p.stats, ms: p.ms, opFail: p.opFail, preview });
+      return reply({ ok: true, id: m.id, vb: p.vb, colors: p.groups.length, stats: p.stats, ms: p.ms, opFail: p.opFail, preview, packed: m.gradients ? null : pack(p) });
     }
-    if (m.type === 'forget') { for (const id of m.ids) { drop(keyOf(id, false)); drop(keyOf(id, true)); } return reply({ ok: true }); }
+    if (m.type === 'restore') {
+      const bad = [];
+      for (const it of m.items) {
+        try { srcs.set(it.id, it.svg); const key = keyOf(it.id, false); if (!cache.has(key)) cache.set(key, unpack(it.packed)); }
+        catch (e) { bad.push(it.id); }
+      }
+      return reply({ ok: true, bad });
+    }
+    if (m.type === 'forget') { for (const id of m.ids) { for (const k of [...cache.keys()]) if (k === id || k.startsWith(id + '|')) drop(k); srcs.delete(id); } return reply({ ok: true }); }
+    if (m.type === 'detect') {
+      const out = [];
+      for (const id of m.ids) { const p = cache.get(keyOf(id, m.gradients)); if (!p) continue; const d = VS.detectShape(p); out.push({ id, shape: d.shape, box: d.box, score: d.score }); }
+      return reply({ ok: true, shapes: out });
+    }
     if (m.type === 'texture') {
       const old = textures.get(m.id);
       if (old) { old.mask.delete(); textures.delete(m.id); }
@@ -77,9 +124,12 @@ onmessage = async ev => {
     if (m.type === 'build') {
       const o = m.options;
       const entries = [];
-      for (const e of m.entries) {
-        const p = cache.get(keyOf(e.id, o.gradients));
-        if (p) entries.push({ id: e.id, caption: e.caption, name: e.name, prep: p });
+      const ratios = new Map(), ratioFor = sh => { if (!ratios.has(sh)) ratios.set(sh, VS.targetRatio(o, sh)); return ratios.get(sh); };
+      for (let i = 0; i < m.entries.length; i++) {
+        const e = m.entries[i];
+        const p = prepFor(e, o, ratioFor);
+        if (p) entries.push({ id: e.id, caption: e.caption, name: e.name, prep: p, ov: e.ov });
+        postMessage({ rid: m.rid, progress: 0.3 * (i + 1) / m.entries.length });
       }
       if (!entries.length) throw new Error('В наборе нет готовых работ');
       let texture = null, rotated = null;
@@ -90,7 +140,7 @@ onmessage = async ev => {
         texture = { tile, scale: 1, ox: 0, oy: 0, _rel: o.texture.size || 1 };
       }
       // first pass for layout to know the cell size
-      const L = VS.layout(entries.map(e => e.prep), o);
+      const L = VS.layout(entries.map(e => ({ vb: e.prep.vb, shape: e.ov && e.ov.shape, box: e.ov && e.ov.box, mode: e.ov && e.ov.mode })), o);
       if (texture) {
         const cellW = L.cells[0] ? L.cells[0].w : 600;
         texture.scale = cellW * texture._rel / texture.tile.w;
@@ -100,7 +150,7 @@ onmessage = async ev => {
       const t0 = Date.now();
       let last = 0;
       const res = VS.buildSheet(entries, Object.assign({}, o, { texture }), (i, n) => {
-        const now = Date.now(); if (now - last > 150 || i === n) { last = now; postMessage({ rid: m.rid, progress: i / n }); }
+        const now = Date.now(); if (now - last > 150 || i === n) { last = now; postMessage({ rid: m.rid, progress: 0.3 + 0.7 * i / n }); }
       });
       if (rotated) rotated.mask.delete();
       res.report.ms = Date.now() - t0;
@@ -121,12 +171,13 @@ onmessage = async ev => {
       const t0 = Date.now();
       for (let i = 0; i < m.entries.length; i++) {
         const e = m.entries[i];
-        const p = cache.get(keyOf(e.id, o.gradients));
+        const sq = Object.assign({}, o, { cols: 1, margin: 60, gap: 0, captions: !!(o.single && o.single.captions), style: o.single && o.single.keepStyle === false ? {} : Object.assign({}, o.style, { header: null }) });
+        const p = prepFor(e, o, sh => VS.targetRatio(sq, sh));
         if (!p) { out.push({ id: e.id, error: 'не обработана' }); continue; }
         VS.resetOpFailures();
         try {
           const seedBase = o.vary === false ? 1 : VS.hashStr(e.stem || e.id);
-          const r = VS.buildSingle({ id: e.id, caption: e.caption, name: e.name, prep: p },
+          const r = VS.buildSingle({ id: e.id, caption: e.caption, name: e.name, prep: p, ov: e.ov },
             Object.assign({}, o, { texture, simLimit: o.vary === false ? 1 : o.simLimit }), o.vary === false ? [] : prior, seedBase);
           const audit = VS.audit(r.svg, r.report);
           out.push({ id: e.id, stem: e.stem, svg: r.svg, W: r.report.W, H: r.report.H, bytes: r.report.bytes, cutFail: r.report.cutFail, opFail: VS.opFailures(),

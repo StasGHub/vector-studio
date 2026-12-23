@@ -91,11 +91,14 @@ function metadata(a, opt) {
   const placeKw = place.replace(/^the\s+/i, '');
   const cols = colorList(a.colors);
   const colPhrase = cols.length ? andList(cols) + (cols.length > 1 ? ' colors' : ' color') : '';
-  const round = a.shape === 'circle', square = a.shape === 'square', rounded = a.shape === 'rounded';
-  const look = [round ? 'round badge' : square ? 'square badge' : rounded ? 'rounded corners' : '', a.frame ? 'with frame' : '', a.shadow ? 'and shadow' : ''].filter(Boolean).join(' ');
+  const round = a.shape === 'circle', square = a.shape === 'square', rounded = a.shape === 'rounded' || a.shape === 'round';
+  const waving = /^(gentle|classic|double|wind|flying|ribbon)$/.test(a.warp || '');
+  const SHAPEW = { shield: 'shield', shield2: 'shield', heart: 'heart', star: 'star', hex: 'hexagon', oct: 'octagon', diamond: 'diamond', triangle: 'triangle', tridown: 'triangle', stamp: 'postage stamp', rosette: 'rosette', pin: 'map pin', bubble: 'speech bubble', pennant: 'pennant', ribbon: 'ribbon', banner: 'ribbon banner', drop: 'drop', arch: 'arch' };
+  const shapeWord = SHAPEW[a.shape] || '';
+  const look = [round ? 'round badge' : square ? 'square badge' : rounded ? 'rounded corners' : shapeWord ? shapeWord + ' shape' : '', a.sticker ? 'sticker style' : '', a.frame ? 'with frame' : '', a.shadow ? 'and shadow' : ''].filter(Boolean).join(' ');
   let title, desc;
   if (flag) {
-    title = `Flag of ${place}, national symbol of ${place} in ${colPhrase || 'national colors'}.`;
+    title = `${waving ? 'Waving flag' : 'Flag'} of ${place}, national symbol of ${place} in ${colPhrase || 'national colors'}.`;
     title += a.texture ? ' Grunge scratched texture, worn distressed retro design' : ' Flat design, clean shapes and national colors';
     if (look) title += ', ' + look;
     title += '. Patriotic banner for travel, geography and independence day.';
@@ -122,6 +125,9 @@ function metadata(a, opt) {
   if (square) ['square', 'badge'].forEach(add);
   if (rounded) ['rounded', 'rounded corners'].forEach(add);
   if (a.card) add('card');
+  if (waving) ['waving flag', 'waving', 'wind', 'fabric'].forEach(add);
+  if (shapeWord) add(shapeWord);
+  if (a.sticker) add('sticker');
   if (a.frame) add('frame');
   if (a.shadow) add('shadow');
   if (a.captioned) add('label');

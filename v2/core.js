@@ -635,7 +635,9 @@ const WHITE = { r: 255, g: 255, b: 255 };
 function prepare(svgText, opt) {
   opt = opt || {};
   const flat = flatten(svgText, opt);
-  const vb = flat.vb;
+  let vb = flat.vb;
+  const focus = focusOf(flat.shapes, vb);
+  if (opt.smart && opt.smart.ratio > 0) vb = smartFit(flat.shapes, vb, opt.smart.ratio, opt.smart.shape, opt.smart.radius);
   const frame = PK.NewPath(); frame.rect(vb[0], vb[1], vb[2], vb[3]);
   const shapes = flat.shapes;
   const st = flat.stats;
@@ -668,7 +670,7 @@ function prepare(svgText, opt) {
     if (!g.path || isEmpty(g.path)) { if (g.path) g.path.delete(); continue; }
     out.push({ key: keyOf.get(g), color: g.color, hex: g.grad ? null : toHex(g.color), grad: g.grad || null, path: g.path, vis: g.vis || null });
   }
-  return { vb, groups: out, stats: st, stacked: opt.stack !== false };
+  return { vb, groups: out, stats: st, stacked: opt.stack !== false, focus, smart: opt.smart || null };
 }
 function safeDelete(p) { try { p.delete(); } catch (e) {} }
 function keyFor(s) { return s.key || toHex(s.color); }
@@ -1204,31 +1206,321 @@ function textPath(text, cx, y, size, maxW, align) {
 const captionPath = textPath;
 VS.captionPath = textPath; VS.textPath = textPath; VS.measureText = measure;
 
+/* ---------------- stage 4: shapes ---------------- */
+/** [id, name, fixed width/height ratio or 0]. The first 20 come from Vector Studio 34.1. */
+const CROPS = [
+  ['rect', 'Как есть', 0], ['square', 'Квадрат', 1], ['circle', 'Круг', 1], ['oval', 'Овал', 0], ['round', 'Скруглённые углы', 0],
+  ['soft', 'Скруглённый квадрат', 1], ['squircle', 'Сквиркл', 1], ['pill', 'Капсула', 0], ['hex', 'Шестиугольник', 1], ['oct', 'Восьмиугольник', 1],
+  ['diamond', 'Ромб', 1], ['triangle', 'Треугольник', 1.1547], ['shield', 'Щит', 0.9], ['heart', 'Сердце', 1], ['pin', 'Метка на карте', 0.78],
+  ['pennant', 'Вымпел', 0], ['ribbon', 'Лента с вырезом', 0], ['star', 'Звезда', 1], ['bubble', 'Облачко сообщения', 0], ['stamp', 'Почтовая марка', 0],
+  ['shield2', 'Гербовый щит', 0.85], ['rosette', 'Розетка с зубцами', 1], ['banner', 'Лента с двумя вырезами', 0], ['arch', 'Арка', 0.8],
+  ['drop', 'Капля', 0.75], ['tridown', 'Треугольник вершиной вниз', 1.1547],
+];
+const SHAPE_RATIO = Object.fromEntries(CROPS.map(s => [s[0], s[2]]));
+const normShape = id => id === 'rounded' ? 'round' : (SHAPE_RATIO[id] !== undefined ? id : 'rect');
+VS.SHAPES = CROPS; VS.normShape = normShape;
+/** SVG path data of a shape in a w×h box at 0,0 (geometry of 34.1 for the old shapes). */
+function shapeD(id, w, h, r) {
+  const f = n => +n.toFixed(4);
+  const P = (...a) => a.map(v => typeof v === 'number' ? f(v) : v).join(' ');
+  const poly = ps => 'M' + ps.map(([x, y]) => f(x * w) + ' ' + f(y * h)).join(' L') + ' Z';
+  const side = Math.min(w, h);
+  switch (id) {
+    case 'rect': return P('M', 0, 0, 'H', w, 'V', h, 'H', 0, 'Z');
+    case 'circle': case 'oval': return P('M', 0, h / 2, 'A', w / 2, h / 2, 0, 1, 1, w, h / 2, 'A', w / 2, h / 2, 0, 1, 1, 0, h / 2, 'Z');
+    case 'square': case 'round': case 'soft': case 'squircle': case 'pill': {
+      let a = id === 'pill' ? side / 2 : id === 'squircle' ? side / 2 : id === 'soft' ? Math.min(side / 2, r || side * 0.18) : Math.min(side / 2, r || 0);
+      if (a <= 0.01) return P('M', 0, 0, 'H', w, 'V', h, 'H', 0, 'Z');
+      const k = id === 'squircle' ? 0.087 : 0.44771525;
+      return P('M', a, 0, 'H', w - a, 'C', w - k * a, 0, w, k * a, w, a, 'V', h - a, 'C', w, h - k * a, w - k * a, h, w - a, h, 'H', a, 'C', k * a, h, 0, h - k * a, 0, h - a, 'V', a, 'C', 0, k * a, k * a, 0, a, 0, 'Z');
+    }
+    case 'hex': return poly([[.5, 0], [1, .25], [1, .75], [.5, 1], [0, .75], [0, .25]]);
+    case 'oct': return poly([[.293, 0], [.707, 0], [1, .293], [1, .707], [.707, 1], [.293, 1], [0, .707], [0, .293]]);
+    case 'diamond': return poly([[.5, 0], [1, .5], [.5, 1], [0, .5]]);
+    case 'triangle': return poly([[.5, 0], [1, 1], [0, 1]]);
+    case 'tridown': return poly([[0, 0], [1, 0], [.5, 1]]);
+    case 'shield': return P('M', 0, 0, 'H', w, 'V', .39 * h, 'C', w, .69 * h, .83 * w, .865 * h, .5 * w, h, 'C', .17 * w, .865 * h, 0, .69 * h, 0, .39 * h, 'Z');
+    case 'shield2': return P('M', 0, 0, 'H', w, 'V', .55 * h, 'C', w, .83 * h, .78 * w, h, .5 * w, h, 'C', .22 * w, h, 0, .83 * h, 0, .55 * h, 'Z');
+    case 'heart': return P('M', .5 * w, h, 'C', .4 * w, .87 * h, 0, .63 * h, 0, .30 * h, 'C', 0, .008 * h, .30 * w, -.114 * h, .5 * w, .137 * h, 'C', .70 * w, -.114 * h, w, .008 * h, w, .30 * h, 'C', w, .63 * h, .60 * w, .87 * h, .5 * w, h, 'Z');
+    case 'pin': return P('M', w / 2, h, 'C', .398 * w, .9 * h, 0, .615 * h, 0, .39 * h, 'A', w / 2, .39 * h, 0, 0, 1, w, .39 * h, 'C', w, .615 * h, .602 * w, .90 * h, w / 2, h, 'Z');
+    case 'pennant': return poly([[0, 0], [1, .5], [0, 1]]);
+    case 'ribbon': return poly([[0, 0], [1, 0], [.81, .5], [1, 1], [0, 1]]);
+    case 'banner': return poly([[0, 0], [1, 0], [.88, .5], [1, 1], [0, 1], [.12, .5]]);
+    case 'star': return poly(Array.from({ length: 10 }, (_, i) => { const a = Math.PI * (i / 5 - .5), rr = i % 2 ? .254 : .5; return [.5 + Math.cos(a) * rr / .951056516, (.5 + Math.sin(a) * rr) / .904508498]; }));
+    case 'bubble': { const q = side * .155, v = h * .818; return P('M', q, 0, 'H', w - q, 'Q', w, 0, w, q, 'V', v - q, 'Q', w, v, w - q, v, 'H', w * .424, 'L', w * .196, h, w * .238, v, 'H', q, 'Q', 0, v, 0, v - q, 'V', q, 'Q', 0, 0, q, 0, 'Z'); }
+    case 'stamp': {
+      let d = 'M0 0';
+      for (const [x, y, dx, dy, L] of [[0, 0, 1, 0, w], [w, 0, 0, 1, h], [w, h, -1, 0, w], [0, h, 0, -1, h]]) {
+        const count = Math.min(24, Math.max(6, Math.round(9 * L / side))), step = L / count, rr = Math.min(step * .32, side * .036);
+        for (let i = 0; i < count; i++) { const mid = (i + .5) * step; d += ' ' + P('L', x + dx * (mid - rr), y + dy * (mid - rr), 'A', rr, rr, 0, 0, 0, x + dx * (mid + rr), y + dy * (mid + rr)); }
+        d += ' ' + P('L', x + dx * L, y + dy * L);
+      }
+      return d + ' Z';
+    }
+    case 'rosette': {
+      const n = 24, pts = [];
+      for (let i = 0; i < n * 8; i++) { const a = 2 * Math.PI * i / (n * 8), rr = .5 * (.93 + .07 * Math.cos(n * a)); pts.push([.5 + rr * Math.cos(a), .5 + rr * Math.sin(a)]); }
+      return poly(pts);
+    }
+    case 'arch': { const a = Math.min(w / 2, h); return P('M', 0, h, 'V', a, 'A', w / 2, a, 0, 0, 1, w, a, 'V', h, 'Z'); }
+    case 'drop': return P('M', .5 * w, 0, 'C', .62 * w, .2 * h, w, .45 * h, w, .66 * h, 'A', .5 * w, .34 * h, 0, 0, 1, 0, .66 * h, 'C', 0, .45 * h, .38 * w, .2 * h, .5 * w, 0, 'Z');
+  }
+  return P('M', 0, 0, 'H', w, 'V', h, 'H', 0, 'Z');
+}
+VS.shapeD = shapeD;
+/** Shape outline as a path over box [x,y,w,h]; r = corner radius in px for the rounded ones. */
+function shapeOutline(id, box, r) {
+  id = normShape(id);
+  const [x, y, w, h] = box;
+  if (id === 'round' || id === 'square' || id === 'rect') return roundRect(x, y, w, h, id === 'rect' ? 0 : r || 0);
+  const p = PK.FromSVGString(shapeD(id, w, h, r));
+  p.setFillType(PK.FillType.WINDING);
+  if (x || y) p.transform(1, 0, x, 0, 1, y, 0, 0, 1);
+  return p;
+}
+VS.shapeOutline = shapeOutline;
+
+/* ---------------- stage 4: deformations ---------------- */
+/** [id, name]: 12 from Vector Studio 34.1 and three new ones. */
+const EFFECTS = [['off', 'Без деформации'], ['gentle', 'Лёгкая волна'], ['classic', 'Классическая волна'], ['double', 'Двойная волна'], ['wind', 'Сильный ветер'],
+  ['flying', 'Свободный край'], ['up', 'Изгиб вверх'], ['down', 'Изгиб вниз'], ['s', 'S-образный изгиб'], ['perspective', 'Перспектива'], ['fold', 'Складка'],
+  ['ribbon', 'Волна ленты'], ['iso', 'Изометрия'], ['bulge', 'Выпуклость'], ['pinch', 'Вогнутость'], ['arc', 'Дуга']];
+VS.EFFECTS = EFFECTS;
+/** Map of unit coordinates for an effect, fitted back into the unit box. A = box width / height. */
+function warpFn(fx, A) {
+  const q = (fx.power ?? 50) / 100, rev = !!fx.reverse, pi = Math.PI, tau = 2 * pi, sin = Math.sin, type = fx.type;
+  const base = (u, v) => {
+    let x = rev ? 1 - u : u, y = v, X = x, Y = y;
+    switch (type) {
+      case 'gentle': Y += q * (.088 * sin(tau * x) - .18 * (y - .5)); break;
+      case 'classic': X += q * .024 * sin(tau * x); Y += q * (-.164 * sin(tau * x + .26) - .335 * (y - .5)); break;
+      case 'double': Y += q * (-.116 * sin(2 * tau * x) - .24 * (y - .5)); break;
+      case 'wind': X += q * .02 * sin(2 * tau * x); Y += q * ((.085 + .12 * x) * sin(3.6 * pi * x - .24) - (.26 + .166 * x) * (y - .5)); break;
+      case 'flying': Y += q * x * (.252 * sin(tau * x + .93) - .52 * (y - .5)); break;
+      case 'up': Y += q * (.29 * (2 * x - 1) ** 2 - .29 * y); break;
+      case 'down': Y += q * (.29 * (1 - (2 * x - 1) ** 2) - .29 * y); break;
+      case 's': Y += q * (.218 * Math.tanh(5 * (x - .5)) - .44 * (y - .5)); break;
+      case 'perspective': { const z = 1 + .86 * q * x; X = x * (1 + .86 * q) / z; Y = .5 + (v - .5) / z; break; }
+      case 'fold': { const f = x < 1 / 3 ? 3 * x : x < 2 / 3 ? 2 - 3 * x : 3 * x - 2; Y += q * .245 * (f - y); X += q * .058 * (f - x); break; }
+      case 'ribbon': X += q * (.11 * (y - x) + .028 * sin(tau * x)); Y += q * (.198 * sin(tau * x + .1) - .42 * (y - .5)); break;
+      case 'iso': X += q * (.34 * (y - x)); Y += q * (.5 * (1 - x - y)); break;
+      case 'bulge': case 'pinch': {
+        const dx = (x - .5) * A, dy = y - .5, R2 = (A * A + 1) / 4, r2 = Math.min(1, (dx * dx + dy * dy) / R2);
+        const f = 1 + (type === 'bulge' ? .5 : -.35) * q * (1 - r2) * (1 - r2);
+        X = .5 + dx * f / A; Y = .5 + dy * f; break;
+      }
+      case 'arc': {
+        const th = Math.max(1e-3, q * 2.2), Rc = A / th, ang = (x - .5) * th, rad = Rc + (.5 - y);
+        X = .5 + rad * sin(ang) / A; Y = .5 + Rc - rad * Math.cos(ang); break;
+      }
+    }
+    return [rev ? 1 - X : X, Y];
+  };
+  // fit the result back into the box, keeping its proportions
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i <= 24; i++) for (const [u, v] of [[i / 24, 0], [i / 24, 1], [0, i / 24], [1, i / 24], [i / 24, .5]]) {
+    const [X, Y] = base(u, v); x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+  }
+  const s = Math.min(1, 1 / (x1 - x0), 1 / (y1 - y0)), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  if (s >= 0.999 && x0 >= -0.001 && y0 >= -0.001 && x1 <= 1.001 && y1 <= 1.001) return base;
+  return (u, v) => { const [X, Y] = base(u, v); return [.5 + (X - cx) * s, .5 + (Y - cy) * s]; };
+}
+VS.warpFn = warpFn;
+/** The path bent by fn (unit coordinates of box). Curves are split so the bend stays smooth. */
+function warpPath(p, box, fn) {
+  const [bx, by, bw, bh] = box, L = Math.max(bw, bh) / 40;
+  const out = PK.NewPath(); out.setFillType(p.getFillType());
+  const map = (x, y) => { const r = fn((x - bx) / bw, (y - by) / bh); return [bx + r[0] * bw, by + r[1] * bh]; };
+  let cx = 0, cy = 0;
+  const cubic = (x0, y0, x1, y1, x2, y2, x3, y3) => {
+    const len = Math.hypot(x1 - x0, y1 - y0) + Math.hypot(x2 - x1, y2 - y1) + Math.hypot(x3 - x2, y3 - y2);
+    const n = Math.max(1, Math.min(48, Math.ceil(len / L)));
+    let a = [x0, y0, x1, y1, x2, y2, x3, y3];
+    for (let i = 0; i < n; i++) {
+      const t = 1 / (n - i); // split the rest at t
+      const [ax, ay, bx1, by1, cx1, cy1, dx, dy] = a;
+      const abx = ax + (bx1 - ax) * t, aby = ay + (by1 - ay) * t, bcx = bx1 + (cx1 - bx1) * t, bcy = by1 + (cy1 - by1) * t, cdx = cx1 + (dx - cx1) * t, cdy = cy1 + (dy - cy1) * t;
+      const abcx = abx + (bcx - abx) * t, abcy = aby + (bcy - aby) * t, bcdx = bcx + (cdx - bcx) * t, bcdy = bcy + (cdy - bcy) * t;
+      const mx = abcx + (bcdx - abcx) * t, my = abcy + (bcdy - abcy) * t;
+      const P1 = map(abx, aby), P2 = map(abcx, abcy), P3 = map(mx, my);
+      out.cubicTo(P1[0], P1[1], P2[0], P2[1], P3[0], P3[1]);
+      a = [mx, my, bcdx, bcdy, cdx, cdy, dx, dy];
+    }
+  };
+  for (const c of p.toCmds()) {
+    const v = c[0];
+    if (v === 0) { cx = c[1]; cy = c[2]; const m = map(cx, cy); out.moveTo(m[0], m[1]); }
+    else if (v === 1) { cubic(cx, cy, cx + (c[1] - cx) / 3, cy + (c[2] - cy) / 3, cx + 2 * (c[1] - cx) / 3, cy + 2 * (c[2] - cy) / 3, c[1], c[2]); cx = c[1]; cy = c[2]; }
+    else if (v === 2) { cubic(cx, cy, cx + 2 / 3 * (c[1] - cx), cy + 2 / 3 * (c[2] - cy), c[3] + 2 / 3 * (c[1] - c[3]), c[4] + 2 / 3 * (c[2] - c[4]), c[3], c[4]); cx = c[3]; cy = c[4]; }
+    else if (v === 3) { const k = 4 * c[5] / (3 * (1 + c[5])); cubic(cx, cy, cx + k * (c[1] - cx), cy + k * (c[2] - cy), c[3] + k * (c[1] - c[3]), c[4] + k * (c[2] - c[4]), c[3], c[4]); cx = c[3]; cy = c[4]; }
+    else if (v === 4) { cubic(cx, cy, c[1], c[2], c[3], c[4], c[5], c[6]); cx = c[5]; cy = c[6]; }
+    else if (v === 5) out.close();
+  }
+  return out;
+}
+VS.warpPath = warpPath;
+
+/** Point-in-path test on the flattened contours (PathKit has none). */
+function inside(p, cache) {
+  const polys = cache || contoursOf(p, 6), eo = p.getFillType() === PK.FillType.EVENODD;
+  return (x, y) => {
+    let w = 0;
+    for (const q of polys) {
+      const n = q.length / 2;
+      for (let i = 0; i < n; i++) {
+        const x1 = q[2 * i], y1 = q[2 * i + 1], k = (i + 1) % n, x2 = q[2 * k], y2 = q[2 * k + 1];
+        if ((y1 <= y) !== (y2 <= y)) { const xi = x1 + (y - y1) * (x2 - x1) / (y2 - y1); if (xi > x) w += y2 > y1 ? 1 : -1; }
+      }
+    }
+    return eo ? (w & 1) === 1 : w !== 0;
+  };
+}
+VS.inside = inside;
+
+/* ---------------- stage 4: smart fit ---------------- */
+/** Splits painter-ordered shapes into fields (touch the edge, stretch) and symbols (inside, keep proportions). */
+function classify(shapes, vb) {
+  const [x0, y0, W, H] = vb, eps = 0.004 * Math.max(W, H);
+  return shapes.map(s => {
+    const b = boundsOf(s.path), bw = b[2] - b[0], bh = b[3] - b[1];
+    if (b[0] <= x0 + eps || b[2] >= x0 + W - eps || b[1] <= y0 + eps || b[3] >= y0 + H - eps) return { b, field: true };
+    if ((bw > .5 * W || bh > .5 * H) && areaOf(s.path) > .95 * bw * bh) return { b, field: true };
+    return { b, field: false };
+  });
+}
+function clusters(info, eps) {
+  const idx = info.map((x, i) => x.field ? -1 : i).filter(i => i >= 0);
+  const parent = new Map(idx.map(i => [i, i]));
+  const find = i => { while (parent.get(i) !== i) { parent.set(i, parent.get(parent.get(i))); i = parent.get(i); } return i; };
+  for (let a = 0; a < idx.length; a++) for (let b = a + 1; b < idx.length; b++) {
+    const A = info[idx[a]].b, B = info[idx[b]].b;
+    if (A[0] - eps < B[2] && B[0] - eps < A[2] && A[1] - eps < B[3] && B[1] - eps < A[3]) parent.set(find(idx[a]), find(idx[b]));
+  }
+  const groups = new Map();
+  for (const i of idx) { const r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); }
+  return [...groups.values()];
+}
+/**
+ * Re-proportions the artwork to width/height R: fields stretch, every cluster of symbols keeps
+ * its proportions around its moved centre and, inside a shape, shrinks and moves in until it fits.
+ */
+function smartFit(shapes, vb, R, shapeId, radius) {
+  const [x0, y0, W, H] = vb, Hn = H, Wn = R * H, sx = Wn / W, sy = 1;
+  const info = classify(shapes, vb);
+  const T = (s, m) => { pkT(s.path, m); s.m = mul(m, s.m); };
+  const stretch = [sx, 0, 0, sy, -x0 * sx, -y0 * sy];
+  info.forEach((x, i) => { if (x.field) T(shapes[i], stretch); });
+  const sid = normShape(shapeId || 'rect');
+  const outline = sid !== 'rect' ? shapeOutline(sid, [0, 0, Wn, Hn], radius) : null;
+  const isIn = outline ? inside(outline) : null;
+  for (const cl of clusters(info, 0.002 * Math.max(W, H))) {
+    let b = null;
+    for (const i of cl) { const q = info[i].b; b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])] : q.slice(); }
+    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+    let s = Math.min(sx, sy), nx = (cx - x0) * sx, ny = (cy - y0) * sy;
+    if (outline) {
+      // sample points of the cluster outline
+      const pts = [];
+      for (const i of cl) for (const c of contoursOf(shapes[i].path, 2)) for (let k = 0; k < c.length; k += 2) pts.push(c[k], c[k + 1]);
+      const stride = Math.max(1, Math.floor(pts.length / 2 / 160)) * 2;
+      const inside = () => { let out = 0, n = 0; for (let k = 0; k < pts.length; k += stride) { n++; if (!isIn(nx + (pts[k] - cx) * s, ny + (pts[k + 1] - cy) * s)) out++; } return n ? out / n : 0; };
+      for (let it = 0; it < 14 && inside() > 0.01; it++) { s *= 0.92; nx += (Wn / 2 - nx) * 0.12; ny += (Hn / 2 - ny) * 0.12; }
+    }
+    const m = [s, 0, 0, s, nx - s * cx, ny - s * cy];
+    for (const i of cl) T(shapes[i], m);
+  }
+  if (outline) outline.delete();
+  return [0, 0, Wn, Hn];
+}
+/** Bounds of the symbols (what the eye looks at), for the smart crop position. */
+function focusOf(shapes, vb) {
+  let b = null;
+  classify(shapes, vb).forEach(x => { if (!x.field) b = b ? [Math.min(b[0], x.b[0]), Math.min(b[1], x.b[1]), Math.max(b[2], x.b[2]), Math.max(b[3], x.b[3])] : x.b.slice(); });
+  return b;
+}
+
+/* ---------------- stage 4: shape of a sign ---------------- */
+/**
+ * Finds what a sign really looks like inside its artboard: background colour (the one under all
+ * four corners) left out, holes filled, then compared with circle, triangles, diamond, octagon, square.
+ */
+function detectShape(prep) {
+  const vb = prep.vb, r = [vb[0], vb[1], vb[0] + vb[2], vb[1] + vb[3]];
+  const ins = Math.min(vb[2], vb[3]) * 0.01;
+  const corners = [[r[0] + ins, r[1] + ins], [r[2] - ins, r[1] + ins], [r[0] + ins, r[3] - ins], [r[2] - ins, r[3] - ins]];
+  const light = g => g.hex && luminance(parseColor(g.hex)) > 0.85;
+  const content = prep.groups.filter(g => { if (!light(g)) return true; const f = inside(g.vis || g.path); return !corners.every(([x, y]) => f(x, y)); });
+  if (!content.length) return { shape: 'rect', box: null, score: 0 };
+  const u = unionAll(content.map(g => (g.vis || g.path).copy()));
+  const fill = (img, N) => { // fill holes: whatever the border cannot reach is inside
+    const seen = new Uint8Array(N * N), st = [];
+    for (let i = 0; i < N; i++) for (const k of [i, (N - 1) * N + i, i * N, i * N + N - 1]) if (!img[k] && !seen[k]) { seen[k] = 1; st.push(k); }
+    while (st.length) { const k = st.pop(), x = k % N, y = (k / N) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const j = Y * N + X; if (!img[j] && !seen[j]) { seen[j] = 1; st.push(j); } } }
+    const o = new Uint8Array(N * N); for (let k = 0; k < N * N; k++) o[k] = seen[k] ? 0 : 1; return o;
+  };
+  const N0 = 96, a = fill(rasterize(u, r, N0), N0);
+  let bx0 = N0, by0 = N0, bx1 = -1, by1 = -1;
+  for (let k = 0; k < a.length; k++) if (a[k]) { const x = k % N0, y = (k / N0) | 0; bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y); }
+  if (bx1 < 0) { u.delete(); return { shape: 'rect', box: null, score: 0 }; }
+  const px = vb[2] / N0, py = vb[3] / N0;
+  const box = [vb[0] + bx0 * px, vb[1] + by0 * py, (bx1 - bx0 + 1) * px, (by1 - by0 + 1) * py];
+  const rb = [box[0], box[1], box[0] + box[2], box[1] + box[3]];
+  const N = 64, c = fill(rasterize(u, rb, N), N);
+  u.delete();
+  let best = 'rect', score = 0;
+  for (const id of ['circle', 'triangle', 'tridown', 'diamond', 'oct', 'square']) {
+    const t = shapeOutline(id, box, 0), tr = rasterize(t, rb, N); t.delete();
+    let i = 0, un = 0; for (let k = 0; k < N * N; k++) { if (tr[k] & c[k]) i++; if (tr[k] | c[k]) un++; }
+    const s = un ? i / un : 0;
+    if (s > score) { score = s; best = id; }
+  }
+  // a plain full-artboard picture is not a sign
+  const full = box[2] > vb[2] * 0.97 && box[3] > vb[3] * 0.97;
+  const asp = box[2] / box[3];
+  if (score < 0.86 || (best === 'square' && (full || asp < 0.9 || asp > 1.11))) return { shape: 'rect', box: null, score };
+  return { shape: best, box, score };
+}
+VS.detectShape = detectShape;
+
 /* ---------------- layout ---------------- */
 /** Numbers of the style that decide the geometry (all in base px, at cell width 600). */
 function styleDims(p) {
   const st = p.style || {};
-  const shape = st.shape || 'rect';
-  const square = shape === 'circle' || shape === 'square';
+  const shape = normShape(st.shape || 'rect');
+  const fixed = SHAPE_RATIO[shape] || 0;
   const fr = st.frame && st.frame.on ? Math.max(0, +st.frame.width || 0) : 0;
   const card = !!(st.card && st.card.on);
   const pad = card ? Math.max(0, st.card.pad ?? 24) : 0;
   const sh = st.shadow && st.shadow.on ? Math.max(Math.abs(+st.shadow.dx || 0), Math.abs(+st.shadow.dy || 0)) : 0;
+  const stk = Math.max(st.sticker && st.sticker.on ? Math.max(0, +st.sticker.width || 0) : 0, p.stickerMax || 0);
   const h = st.header || {};
   const title = h.on ? String(h.title || '').trim() : '', sub = h.on ? String(h.sub || '').trim() : '';
   const tS = h.size || 180, sS = h.subSize || 76;
-  const headH = (title ? tS * 1.2 : 0) + (sub ? sS * 1.45 : 0) + (title && h.band === 'line' ? 30 : 0);
-  return { st, shape, square, fr, card, pad, sh, inset: pad + fr + (card ? 0 : sh), head: (title || sub) ? { title, sub, tS, sS, headH, band: h.band || 'none', align: h.align || 'center' } : null };
+  const deco = (title || sub) ? (h.deco || 'none') : 'none';
+  const decoH = { stripes: 56, parade: 190, wave: 140, frame: 130, confetti: 40 }[deco] || 0;
+  const headH = (title ? tS * 1.2 : 0) + (sub ? sS * 1.45 : 0) + (title && h.band === 'line' ? 30 : 0) + decoH;
+  return { st, shape, fixed, square: fixed > 0, fr, card, pad, sh, stk, inset: pad + fr + stk + (card ? 0 : sh), head: (title || sub) ? { title, sub, tS, sS, headH, deco, band: h.band || 'none', align: h.align || 'center' } : null };
 }
+/** Width/height of the cells: the shape's own proportion for fixed shapes, else the format (0 = 3:2 cells, artworks as they are). */
+function cellRatio(p, S) { return S.fixed || (p.ratio > 0 ? p.ratio : 1.5); }
+/** Proportion of the box an artwork of this shape fills: what the smart fit re-proportions to. */
+function targetRatio(p, shapeId) {
+  const S = styleDims(p), id = normShape(shapeId || S.shape), g = SHAPE_RATIO[id];
+  if (g) return g;
+  const cw = p.cellW || 600, bh = cw / cellRatio(p, S), ins = S.inset;
+  return Math.max(1, cw - 2 * ins) / Math.max(1, bh - 2 * ins);
+}
+VS.targetRatio = targetRatio;
+const ALIGN = { center: [.5, .5], left: [0, .5], right: [1, .5], top: [.5, 0], bottom: [.5, 1] };
 /**
- * items: [{vb:[x,y,w,h]}]. Returns sheet size and a cell per item.
- * p: {cols, cellW, ratio, gap, margin, captions, capSize, capGap, centerLast, fit, minMP, maxMP, style}
+ * items: [{vb:[x,y,w,h], shape?, box?, focus?, mode?}]. Returns sheet size and a cell per item.
+ * p: {cols, cellW, ratio (format, 0 = original), mode, align, gap, margin, captions, capSize, capGap, centerLast, fit, minMP, maxMP, style}
  */
 function layout(items, p) {
   const n = items.length;
   const S = styleDims(p);
-  const ratio = S.square ? 1 : (p.ratio || 1.5);
-  let cols = p.cols > 0 ? p.cols : Math.max(1, Math.round(Math.sqrt(n * 1.1 * (S.square ? 1.5 : 1))));
+  const ratio = cellRatio(p, S);
+  let cols = p.cols > 0 ? p.cols : Math.max(1, Math.round(Math.sqrt(n * 1.1 * (ratio < 1.2 ? 1.5 : 1))));
   cols = Math.min(cols, Math.max(1, n));
   const rows = Math.max(1, Math.ceil(n / cols));
   const base = { cellW: p.cellW || 600, gap: p.gap ?? 60, margin: p.margin ?? 120, capSize: p.capSize || 40, capGap: p.capGap ?? 18 };
@@ -1259,22 +1551,41 @@ function layout(items, p) {
   const W = Math.ceil(d.W), H = Math.ceil(d.H);
   const cells = [];
   const ins = S.inset * d.k;
+  const gmode = p.ratio > 0 ? (p.mode || 'contain') : 'contain';
   for (let i = 0; i < n; i++) {
+    const it = items[i];
     const r = Math.floor(i / cols), c = i % cols;
     const inRow = r === rows - 1 ? n - r * cols : cols;
     const shift = p.centerLast !== false && inRow < cols ? (cols - inRow) * (d.cw + d.gap) / 2 : 0;
     const x = d.m + c * (d.cw + d.gap) + shift, y = d.top + r * (d.ch + d.gap);
-    const vb = items[i].vb;
+    const vb = it.box || it.vb;
     const bx = x + ins, by = y + ins, bw = Math.max(1, d.cw - 2 * ins), bb = Math.max(1, d.bh - 2 * ins);
-    let k, clipBox = null;
-    if (S.square) {
-      const D = Math.min(bw, bb);
-      k = Math.max(D / vb[2], D / vb[3]);
-      clipBox = [bx + (bw - D) / 2, by + (bb - D) / 2, D, D];
-    } else k = Math.min(bw / vb[2], bb / vb[3]);
-    const fw = vb[2] * k, fh = vb[3] * k;
-    const fx = bx + (bw - fw) / 2, fy = by + (bb - fh) / 2;
-    cells.push({ x, y, w: d.cw, h: d.bh, ch: d.ch, fx, fy, fw, fh, k, clipBox, m: [k, 0, 0, k, fx - vb[0] * k, fy - vb[1] * k],
+    const shape = normShape(it.shape || S.shape), g = SHAPE_RATIO[shape];
+    // box of the shape
+    let sb = [bx, by, bw, bb];
+    if (g) { const sw = Math.min(bw, bb * g), sh = sw / g; sb = [bx + (bw - sw) / 2, by + (bb - sh) / 2, sw, sh]; }
+    let mode = it.mode || gmode;
+    if (it.box && mode === 'smart') mode = 'contain';
+    if (mode === 'contain' && g) mode = 'cover'; // a fixed shape is always filled
+    const al = p.align || 'center';
+    let kx, ky, fx, fy, fw, fh;
+    if (mode === 'stretch' || mode === 'smart') { kx = sb[2] / vb[2]; ky = sb[3] / vb[3]; fx = sb[0]; fy = sb[1]; fw = sb[2]; fh = sb[3]; }
+    else {
+      const k = mode === 'cover' ? Math.max(sb[2] / vb[2], sb[3] / vb[3]) : Math.min(sb[2] / vb[2], sb[3] / vb[3]);
+      kx = ky = k; fw = vb[2] * k; fh = vb[3] * k;
+      let [ax, ay] = ALIGN[al] || ALIGN.center;
+      if (al === 'smart' && mode === 'cover' && it.focus) {
+        // keep the symbols in view: centre on them, as far as the artwork allows
+        const fcx = (it.focus[0] + it.focus[2]) / 2 - vb[0], fcy = (it.focus[1] + it.focus[3]) / 2 - vb[1];
+        const ox = Math.min(0, Math.max(sb[2] - fw, sb[2] / 2 - fcx * k)), oy = Math.min(0, Math.max(sb[3] - fh, sb[3] / 2 - fcy * k));
+        fx = sb[0] + ox; fy = sb[1] + oy;
+      } else { if (al === 'smart') { ax = .5; ay = .5; } fx = sb[0] + (sb[2] - fw) * ax; fy = sb[1] + (sb[3] - fh) * ay; }
+    }
+    // the shape follows the artwork when it is only contained, else the shape box
+    const clipBox = mode === 'contain' ? [fx, fy, fw, fh] : sb;
+    const needClip = shape !== 'rect' || mode === 'cover';
+    cells.push({ x, y, w: d.cw, h: d.bh, ch: d.ch, fx, fy, fw, fh, k: Math.min(kx, ky), shape, mode, sbox: clipBox, needClip,
+      m: [kx, 0, 0, ky, fx - vb[0] * kx, fy - vb[1] * ky],
       capX: x + d.cw / 2, capY: y + d.bh + d.capH * 0.78, capSize: base.capSize * d.k });
   }
   return { W, H, cols, rows, scale: d.k, cells, mp: W * H / 1e6, head: d.head, margin: d.m, style: S };
@@ -1402,34 +1713,117 @@ function background(L, bg, S, defs, dec) {
   return `<g id="background"><rect width="${W}" height="${H}" fill="${c1}"/>` + (d ? `<path fill="${c2}" fill-rule="evenodd" d="${d}"/>` : '') + `</g>`;
 }
 /** Sheet title and subtitle in curves, with an optional band or accent line. */
-function header(L, o, count, dec) {
+/** Colours of the set for decorations: bright ones first, never more than five. */
+function decoColors(preps) {
+  const pal = palette(preps);
+  const bright = pal.filter(c => c.sat > 0.25 && c.lum > 0.05 && c.lum < 0.92).map(c => c.hex);
+  const rest = pal.map(c => c.hex).filter(h => !bright.includes(h));
+  const out = bright.concat(rest).slice(0, 5);
+  return out.length ? out : ['#1d3557', '#e63946', '#f1c453'];
+}
+/**
+ * Sheet header: title, subtitle, accent and an optional decoration made from the set itself
+ * (its colours, or small copies of its artworks).
+ */
+function header(L, o, count, dec, entries) {
   const H = L.head, S = L.style.head, h = (o.style && o.style.header) || {};
   if (!H || !S) return { svg: '', segs: 0 };
   const k = L.scale, m = L.margin, W = L.W;
   const fill = s => String(s).replace(/\{n\}/g, count);
   const left = S.align === 'left';
   const x = left ? m : W / 2, maxW = W - 2 * m;
-  let y = H.ty, body = '', segs = 0;
+  const deco = S.deco || 'none';
+  const cols = deco !== 'none' ? decoColors((entries || []).map(e => e.prep)) : [];
+  let y = H.ty + (deco === 'frame' ? 65 * k : 0), body = '', segs = 0, text = '';
+  const rect = (rx, ry, rw, rh, c, r) => `<rect x="${fmt(rx, dec)}" y="${fmt(ry, dec)}" width="${fmt(rw, dec)}" height="${fmt(rh, dec)}"${r ? ` rx="${fmt(r, dec)}"` : ''} fill="${c}"/>`;
+  const path = (p, c) => { const r = serialize(p, I, dec, 0.05); p.delete(); if (!r.d) return ''; segs += r.segs; return `<path fill="${c}" fill-rule="evenodd" d="${r.d}"/>`; };
   if (S.band === 'band') body += `<rect width="${W}" height="${Math.ceil(H.y1)}" fill="${h.bandColor || '#1d3557'}"/>`;
-  const put = (text, size, color) => {
-    const p = textPath(fill(text), x, y + size * 0.95, size, maxW, left ? 'left' : 'center');
+  const put = (t, size, color) => {
+    const p = textPath(fill(t), x, y + size * 0.95, size, maxW, left ? 'left' : 'center');
     y += size * 1.2;
     if (!p) return null;
     const b = boundsOf(p);
-    const r = serialize(p, I, dec, 0.05); p.delete();
-    if (r.d) { body += `<path fill="${color}" fill-rule="evenodd" d="${r.d}"/>`; segs += r.segs; }
+    text += path(p, color);
     return b;
   };
-  let tb = null;
+  let tb = null, sb = null;
   if (S.title) tb = put(S.title, S.tS * k, h.color || '#1a1a1a');
   if (S.title && S.band === 'line') {
     const lw = Math.max(120 * k, tb ? (tb[2] - tb[0]) * 0.35 : 0), lh = 8 * k;
     const lx = left ? x : W / 2 - lw / 2;
-    body += `<rect x="${fmt(lx, dec)}" y="${fmt(y + 6 * k, dec)}" width="${fmt(lw, dec)}" height="${fmt(lh, dec)}" fill="${h.bandColor || '#e63946'}"/>`;
+    text += rect(lx, y + 6 * k, lw, lh, h.bandColor || '#e63946');
     y += 30 * k;
   }
-  if (S.sub) { y += S.sS * k * 0.12; put(S.sub, S.sS * k, h.subColor || h.color || '#555555'); }
-  return { svg: `<g id="header">${body}</g>`, segs };
+  if (S.sub) { y += S.sS * k * 0.12; sb = put(S.sub, S.sS * k, h.subColor || h.color || '#555555'); }
+  const tbx = [tb, sb].filter(Boolean).reduce((a, b) => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b.slice(), null);
+  const rnd = mulberry32(hashStr(String(S.title) + count));
+  if (deco === 'stripes') {
+    // a ribbon of the set's colours under the text
+    const bw = Math.min(maxW, Math.max(600 * k, tbx ? (tbx[2] - tbx[0]) * 0.8 : 600 * k)), bh = 22 * k, bx = left ? x : W / 2 - bw / 2, by = y + 18 * k;
+    const seg = bw / cols.length;
+    cols.forEach((c, i) => { body += rect(bx + i * seg, by, seg + (i < cols.length - 1 ? 0.6 : 0), bh, c, 0); });
+  } else if (deco === 'wave') {
+    // waves of the set's colours along the bottom of the header
+    const y0 = S.band === 'band' ? H.y1 - 120 * k : y + 34 * k, amp = 20 * k, band = 28 * k;
+    cols.slice(0, 4).forEach((c, i) => {
+      const p = PK.NewPath(), yy = y0 + i * band, n = 8, step = W / n;
+      p.moveTo(0, yy);
+      for (let j = 0; j < n; j++) { const xa = j * step, ph = i * 0.7; p.cubicTo(xa + step / 3, yy - amp * Math.cos(ph), xa + 2 * step / 3, yy + amp * Math.cos(ph), xa + step, yy); }
+      p.lineTo(W, yy + band + 0.8); p.lineTo(0, yy + band + 0.8); p.close();
+      body += path(p, c);
+    });
+  } else if (deco === 'frame' && tbx) {
+    const pad = 70 * k, fx = (left ? x : (tbx[0] + tbx[2]) / 2 - Math.min(maxW, tbx[2] - tbx[0] + 2 * pad) / 2) - (left ? pad : 0);
+    const fw = Math.min(maxW + (left ? pad : 0), tbx[2] - tbx[0] + 2 * pad), fy = tbx[1] - pad * 0.9, fh = tbx[3] - tbx[1] + pad * 1.8;
+    const outer = roundRect(fx, fy, fw, fh, 24 * k), inner = roundRect(fx + 8 * k, fy + 8 * k, fw - 16 * k, fh - 16 * k, 18 * k);
+    const ring = opNew(outer, inner, PK.PathOp.DIFFERENCE); outer.delete(); inner.delete();
+    if (ring) body += path(ring, cols[0]);
+    const o2 = roundRect(fx + 16 * k, fy + 16 * k, fw - 32 * k, fh - 32 * k, 14 * k), i2 = roundRect(fx + 20 * k, fy + 20 * k, fw - 40 * k, fh - 40 * k, 11 * k);
+    const ring2 = opNew(o2, i2, PK.PathOp.DIFFERENCE); o2.delete(); i2.delete();
+    if (ring2) body += path(ring2, cols[1] || cols[0]);
+  } else if ((deco === 'confetti' || deco === 'blocks') && tbx) {
+    // shapes in the set's colours around the title, never over it
+    const y0 = H.y0 + 10 * k, y1 = H.y1 - 10 * k, n = deco === 'confetti' ? 46 : 10;
+    const kinds = ['circle', 'diamond', 'star', 'triangle', 'square'];
+    const placed = [];
+    for (let t = 0, made = 0; t < n * 30 && made < n; t++) {
+      const sz = (deco === 'confetti' ? 18 + rnd() * 34 : 60 + rnd() * 50) * k;
+      let px, py;
+      if (deco === 'blocks') { const side = made % 2 ? 1 : -1; px = (side < 0 ? tbx[0] - 60 * k - rnd() * 260 * k : tbx[2] + 60 * k + rnd() * 260 * k); py = y0 + rnd() * (y1 - y0 - sz); }
+      else { px = m * 0.3 + rnd() * (W - m * 0.6 - sz); py = y0 + rnd() * (y1 - y0 - sz); }
+      const bb = [px, py, px + sz, py + sz];
+      if (px < 0 || px + sz > W || (bb[0] < tbx[2] + 30 * k && bb[2] > tbx[0] - 30 * k && bb[1] < tbx[3] + 20 * k && bb[3] > tbx[1] - 20 * k)) continue;
+      if (placed.some(q => bb[0] < q[2] + 6 * k && bb[2] > q[0] - 6 * k && bb[1] < q[3] + 6 * k && bb[3] > q[1] - 6 * k)) continue;
+      placed.push(bb);
+      const id = kinds[Math.floor(rnd() * kinds.length)], sp = shapeOutline(id, [px, py, sz, id === 'triangle' ? sz * 0.87 : sz], sz * 0.2);
+      if (rnd() < 0.5 && id !== 'circle') { const a = (rnd() - 0.5) * 0.8, c = Math.cos(a), si = Math.sin(a), cx = px + sz / 2, cy = py + sz / 2; sp.transform(c, -si, cx - c * cx + si * cy, si, c, cy - si * cx - c * cy, 0, 0, 1); }
+      body += path(sp, cols[made % cols.length]);
+      made++;
+    }
+  } else if (deco === 'parade' && entries && entries.length) {
+    // small round copies of the set's own artworks in a row under the text
+    const D = 120 * k, gap = 26 * k, nMax = Math.max(1, Math.floor((maxW + gap) / (D + gap)));
+    const pick = entries.length <= nMax ? entries : Array.from({ length: nMax }, (_, i) => entries[Math.floor(i * entries.length / nMax)]);
+    const total = pick.length * D + (pick.length - 1) * gap;
+    let px = left ? x : W / 2 - total / 2;
+    const py = y + 30 * k;
+    for (const e of pick) {
+      const vb = e.prep.vb, sc = Math.max(D / vb[2], D / vb[3]);
+      const m2 = [sc, 0, 0, sc, px + D / 2 - (vb[0] + vb[2] / 2) * sc, py + D / 2 - (vb[1] + vb[3] / 2) * sc];
+      const circ = shapeOutline('circle', [px, py, D, D]);
+      const ring = shapeOutline('circle', [px - 5 * k, py - 5 * k, D + 10 * k, D + 10 * k]);
+      body += path(ring, h.bandColor && S.band === 'band' ? '#ffffff' : (cols[0] || '#ffffff'));
+      for (const g of e.prep.groups) {
+        if (!g.hex) continue;
+        const q = g.path.copy(); pkT(q, m2);
+        const t = opR(q, circ, PK.PathOp.INTERSECT);
+        if (t) body += path(t, g.hex); else q.delete();
+      }
+      circ.delete();
+      px += D + gap;
+    }
+  }
+  return { svg: `<g id="header">${body}${text}</g>`, segs };
 }
 /**
  * Build one sheet.
@@ -1438,7 +1832,7 @@ function header(L, o, count, dec) {
  * Returns {svg, report}
  */
 function buildSheet(entries, o, progress) {
-  const L = layout(entries.map(e => e.prep), o);
+  const L = layout(entries.map(e => ({ vb: e.prep.vb, shape: e.ov && e.ov.shape, box: e.ov && e.ov.box, focus: e.prep.focus, mode: e.ov && e.ov.mode })), o);
   const dec = o.dec ?? 1, minArea = o.minArea ?? 0.5;
   const used = new Set(['background', 'header']);
   const defs = [];
@@ -1451,49 +1845,63 @@ function buildSheet(entries, o, progress) {
   const frameOn = S.fr > 0, shadowOn = S.sh > 0 || !!(st.shadow && st.shadow.on);
   const SEAM = 0.6; // px of overlap between touching style pieces and the artwork
   const sdx = shadowOn ? (+st.shadow.dx || 0) * K : 0, sdy = shadowOn ? (+st.shadow.dy || 0) * K : 0;
+  let bend = null; // {box, fn} while the pieces of a bent artwork are written
   const emit = (p, fill, m, area) => {
-    const r = serialize(p, m || I, dec, area ?? minArea);
+    let r;
+    if (bend) { const q = p.copy(); pkT(q, m || I); const w = warpPath(q, bend.box, bend.fn); q.delete(); r = serialize(w, I, dec, area ?? minArea); w.delete(); }
+    else r = serialize(p, m || I, dec, area ?? minArea);
     dropped += r.dropped;
     if (!r.d) return '';
     segs += r.segs; paths++;
     return `<path fill="${fill}" fill-rule="evenodd" d="${r.d}"/>`;
   };
+  const gSticker = st.sticker && st.sticker.on ? st.sticker : null;
+  const gWarp = o.warp && o.warp.type && o.warp.type !== 'off' ? o.warp : null;
   for (let i = 0; i < entries.length; i++) {
-    const e = entries[i], c = L.cells[i];
+    const e = entries[i], c = L.cells[i], ov = e.ov || {};
     const gid = safeId(e.caption || e.name || e.id, used);
     const seg0 = segs;
     let body = '';
     // crop shape
-    let clip = null;
-    if (S.shape === 'rounded') clip = roundRect(c.fx, c.fy, c.fw, c.fh, (st.radius ?? 36) * K);
-    else if (S.shape === 'square' && c.clipBox) clip = roundRect(c.clipBox[0], c.clipBox[1], c.clipBox[2], c.clipBox[3], (st.radius ?? 0) * K);
-    else if (S.shape === 'circle' && c.clipBox) clip = roundRect(c.clipBox[0], c.clipBox[1], c.clipBox[2], c.clipBox[3], c.clipBox[2] / 2);
-    // outline of what is shown, for the frame and the shadow
-    let sil = null, outer = null, ring = null;
-    if (frameOn || (shadowOn && !S.card)) {
-      if (clip && S.shape !== 'rounded') sil = clip.copy();
-      else { sil = silOf(e.prep).copy(); pkT(sil, c.m); if (clip) sil = opR(sil, clip, PK.PathOp.INTERSECT) || sil; }
+    const radius = (c.shape === 'round' ? (st.radius ?? 36) : (st.radius ?? 0)) * K;
+    let clip = c.needClip ? shapeOutline(c.shape, c.sbox, radius) : null;
+    // sticker under the artwork, frame around it, shadow under both
+    const stk = ov.sticker === false ? null : ov.sticker === true ? (gSticker || { on: true, width: 14, color: '#ffffff' }) : gSticker;
+    const fx = ov.warp ? (ov.warp.type === 'off' ? null : ov.warp) : gWarp;
+    let sil = null, outer = null, ring = null, sticker = null;
+    if (frameOn || stk || (shadowOn && !S.card)) {
+      sil = silOf(e.prep).copy(); pkT(sil, c.m);
+      if (clip) sil = opR(sil, clip, PK.PathOp.INTERSECT) || sil;
       if (frameOn) {
         const st2 = sil.copy();
-        st2.stroke({ width: 2 * S.fr * K, join: S.shape === 'rect' ? PK.StrokeJoin.MITER : PK.StrokeJoin.ROUND, cap: PK.StrokeCap.BUTT, miter_limit: 4 });
+        st2.stroke({ width: 2 * S.fr * K, join: c.shape === 'rect' ? PK.StrokeJoin.MITER : PK.StrokeJoin.ROUND, cap: PK.StrokeCap.BUTT, miter_limit: 4 });
         st2.setFillType(PK.FillType.WINDING);
         outer = opNew(st2, sil, PK.PathOp.UNION); st2.delete();
         if (outer) { const inner = shrunk(sil, SEAM); ring = opNew(outer, inner, PK.PathOp.DIFFERENCE); inner.delete(); }
       }
+      if (stk) {
+        // die-cut outline: grown twice as far, then pulled back, so small notches close up
+        const t = Math.max(1, (+stk.width || 14) * K), base = outer || sil;
+        const g = base.copy(); g.stroke({ width: 4 * t, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND }); g.setFillType(PK.FillType.WINDING);
+        const grown = opNew(g, base, PK.PathOp.UNION); g.delete();
+        if (grown) { sticker = shrunk(grown, t); grown.delete(); }
+      }
     }
-    // card and its shadow
+    // card and its shadow (the card itself is never bent)
     if (S.card) {
       const cardP = roundRect(c.x, c.y, c.w, c.ch, (st.card.radius ?? 24) * K);
       if (shadowOn) { const sp = translated(cardP, sdx, sdy), inner = shrunk(cardP, SEAM); const t = opR(sp, inner, PK.PathOp.DIFFERENCE); inner.delete(); if (t) body += emit(t, st.shadow.color || '#1a1a1a'); (t || sp).delete(); }
       body += emit(cardP, st.card.color || '#ffffff'); cardP.delete();
-    } else if (shadowOn && sil) {
-      const base = outer || sil;
+    }
+    if (fx) { const bx = c.sbox; bend = { box: bx, fn: warpFn(fx, bx[2] / bx[3]) }; }
+    if (!S.card && shadowOn && sil) {
+      const base = sticker || outer || sil;
       const sp = translated(base, sdx, sdy), inner = shrunk(base, SEAM); const t = opR(sp, inner, PK.PathOp.DIFFERENCE); inner.delete();
       if (t) body += emit(t, st.shadow.color || '#1a1a1a'); (t || sp).delete();
     }
     // texture mask over the shown part
     let mask = null;
-    const area = outer || sil || clip;
+    const area = sticker || outer || sil || clip;
     const mb = area ? boundsOf(area) : [c.fx, c.fy, c.fx + c.fw, c.fy + c.fh];
     if (tex) mask = maskFor(tex, mb);
     const look = mask && o.maskRaster ? rasterize(mask, mb, o.maskRaster) : null;
@@ -1505,6 +1913,12 @@ function buildSheet(entries, o, progress) {
       wide.stroke({ width: Math.max(6, c.fw / 120), join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND });
       const t = opR(wide, mask, PK.PathOp.UNION);
       if (t) wide = t; else { wide.delete(); wide = null; }
+    }
+    if (sticker) {
+      let sp = sticker.copy();
+      const inner = shrunk(outer || sil, SEAM), t0 = opR(sp, inner, PK.PathOp.DIFFERENCE); inner.delete(); if (t0) sp = t0;
+      if (mask) { const t = opR(sp, mask, PK.PathOp.DIFFERENCE); if (t) sp = t; else cutFail++; }
+      body += emit(sp, stk.color || '#ffffff'); sp.delete();
     }
     for (let gi = 0; gi < e.prep.groups.length; gi++) {
       const g = e.prep.groups[gi];
@@ -1536,6 +1950,7 @@ function buildSheet(entries, o, progress) {
       if (mask) { const t = opR(ring, mask, PK.PathOp.DIFFERENCE); if (t) ring = t; else cutFail++; }
       body += emit(ring, st.frame.color || '#ffffff');
     }
+    bend = null;
     if (o.captions && e.caption) {
       const cp = textPath(e.caption, c.capX, c.capY, c.capSize, c.w - (S.card ? 2 * S.pad * K : 0));
       if (cp) {
@@ -1543,7 +1958,7 @@ function buildSheet(entries, o, progress) {
         body += emit(cp, o.capColor || '#1a1a1a', I, 0.05); cp.delete();
       }
     }
-    for (const p of [mask, wide, clip, sil, outer, ring]) if (p) safeDelete(p);
+    for (const p of [mask, wide, clip, sil, outer, ring, sticker]) if (p) safeDelete(p);
     parts.push(`<g id="${gid}">${body}</g>`);
     per.push({ id: e.id, gid, segs: segs - seg0, look });
     if (progress) progress(i + 1, entries.length);
@@ -1551,7 +1966,7 @@ function buildSheet(entries, o, progress) {
   // background: stage 2 style object, or the plain colour of stage 1
   const bgStyle = st.bg && st.bg.kind ? st.bg : (o.bg && o.bg !== 'none' ? { kind: 'solid', color: o.bg } : null);
   const bg = background(L, bgStyle, K, defs, dec);
-  const hd = header(L, o, entries.length, dec);
+  const hd = header(L, o, entries.length, dec, entries);
   segs += hd.segs;
   const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}">` +
     (defs.length ? `<defs>${defs.join('')}</defs>` : '') + bg + hd.svg + parts.join('\n') + `</svg>\n`;
@@ -1572,14 +1987,15 @@ function buildSingle(entry, o, prior, seedBase) {
   const sg = o.single || {};
   const st = sg.keepStyle === false ? {} : Object.assign({}, o.style || {});
   st.header = null;
-  const vb = entry.prep.vb;
+  const ov = entry.ov || {}, vb = ov.box || entry.prep.vb;
+  const own = (o.mode || 'contain') === 'contain' || !(o.ratio > 0) || ov.box;
   const q = Object.assign({}, o, {
-    style: st, cols: 1, captions: !!sg.captions, ratio: vb[2] / vb[3], margin: sg.margin ?? 60, gap: 0,
+    style: st, cols: 1, captions: !!sg.captions, ratio: own ? vb[2] / vb[3] : o.ratio, margin: sg.margin ?? 60, gap: 0,
     minMP: sg.minMP || 16, maxMP: sg.maxMP || 24, fit: true, centerLast: false,
   });
   let tex = null;
   if (o.texture && o.texture.tile) {
-    const L = layout([entry.prep], q);
+    const L = layout([{ vb: entry.prep.vb, shape: ov.shape, box: ov.box, focus: entry.prep.focus, mode: ov.mode }], q);
     const c = L.cells[0];
     tex = { tile: o.texture.tile, scale: c.fw * (o.texture.rel || 1) / o.texture.tile.w, ox: c.fx, oy: c.fy };
   }
@@ -1620,7 +2036,7 @@ function audit(svg, rep) {
 }
 VS.audit = audit;
 
-VS.prepare = prepare; VS.flatten = flatten; VS.isEmpty = isEmpty; VS.boundsOf = boundsOf; VS.pkT = pkT; VS.luminance = luminance; VS.blend = blend;
+VS.prepare = prepare; VS.PK = () => PK; VS.flatten = flatten; VS.isEmpty = isEmpty; VS.boundsOf = boundsOf; VS.pkT = pkT; VS.luminance = luminance; VS.blend = blend;
 
 if (typeof module !== 'undefined' && module.exports) module.exports = VS; else root.VS = VS;
 })(typeof self !== 'undefined' ? self : this);

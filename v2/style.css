@@ -94,7 +94,7 @@ h2{font-size:14px;margin:0 0 10px;font-weight:650}
 .btns{margin-top:0}
 .suggest{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:8px 10px}
 .suggesthead{display:flex;align-items:center;gap:10px;font-size:13px}
-.suggestlist{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.suggestlist{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 .sg{border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;background:#fafaf8;display:flex;flex-direction:column;gap:4px;min-width:0}
 .sg:hover{border-color:var(--acc)}
 .sg .th{height:120px;display:flex;align-items:center;justify-content:center;background:repeating-conic-gradient(#ecebe6 0% 25%,#f8f7f4 0% 50%) 0 0/12px 12px;border-radius:5px;overflow:hidden}
@@ -104,3 +104,16 @@ h2{font-size:14px;margin:0 0 10px;font-weight:650}
 .sg.busy .th::after{content:"…";color:var(--muted);font-size:20px}
 @media (max-width:1300px){.suggestlist{grid-template-columns:repeat(2,1fr)}}
 #suggestBtn{white-space:nowrap}
+/* stage 4 */
+.shapepick{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:4px;margin:2px 0 6px}
+.shapepick button{padding:4px 2px;display:flex;align-items:center;justify-content:center;color:#5b6470;background:#fff}
+.shapepick button[aria-pressed="true"]{color:var(--accent,#2f6df6);border-color:var(--accent,#2f6df6);background:#eef3ff}
+.picks{align-items:center;margin-top:6px}
+.pickbar{display:grid;gap:6px;padding:8px;margin-top:6px;background:#f6f4ef;border-radius:8px}
+.pickbar label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+.pickbar select{max-width:60%}
+.set li.on{background:#eef3ff}
+.set .pick{flex:none;margin:0}
+.badge.own{background:#e5ecff;color:#2a4fb0}
+.row.num{display:flex;align-items:center;gap:6px}
+.row.num input{width:70px}

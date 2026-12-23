@@ -42,14 +42,34 @@ const DB = (() => {
 })();
 
 /* ---------------- state ---------------- */
-const state = { items: [], results: [], selected: new Set(), textures: [], styles: [], svg: null, report: null, building: false };
+const state = { items: [], results: [], selected: new Set(), picked: new Set(), textures: [], styles: [], svg: null, report: null, building: false };
 // look of the sheet: saved in styles and changed by the layout suggestions
-const STYLE_KEYS = ['hdOn', 'hdTitle', 'hdSub', 'hdSize', 'hdAlign', 'hdColor', 'hdSubColor', 'hdBand', 'hdBandColor', 'shape', 'radius', 'frOn', 'frW', 'frColor', 'shOn', 'shX', 'shY', 'shColor', 'cdOn', 'cdColor', 'cdPad', 'cdRadius', 'bgKind', 'bgC1', 'bgC2', 'bgDir', 'bgScale'];
-const LOOK_KEYS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'centerLast'].concat(STYLE_KEYS);
-const SETTINGS = ['cols', 'ratio', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix', 'styleSel', 'sgStyle', 'sgCaptions', 'sgVary', 'sgSkipRed', 'sgCat', 'sgExt', 'sgWords', 'sgShutter'].concat(STYLE_KEYS);
+const STYLE_KEYS = ['hdOn', 'hdTitle', 'hdSub', 'hdSize', 'hdAlign', 'hdColor', 'hdSubColor', 'hdBand', 'hdBandColor', 'hdDeco', 'shape', 'radius', 'frOn', 'frW', 'frColor', 'shOn', 'shX', 'shY', 'shColor', 'cdOn', 'cdColor', 'cdPad', 'cdRadius', 'bgKind', 'bgC1', 'bgC2', 'bgDir', 'bgScale', 'stOn', 'stW', 'stColor'];
+const LOOK_KEYS = ['cols', 'ratio', 'rw', 'rh', 'fitMode', 'align', 'wpType', 'wpPow', 'wpRev', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'centerLast'].concat(STYLE_KEYS);
+const SETTINGS = ['cols', 'ratio', 'rw', 'rh', 'fitMode', 'align', 'wpType', 'wpPow', 'wpRev', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix', 'styleSel', 'sgStyle', 'sgCaptions', 'sgVary', 'sgSkipRed', 'sgCat', 'sgExt', 'sgWords', 'sgShutter'].concat(STYLE_KEYS);
 const val = id => { const e = $(id); return e.type === 'checkbox' ? e.checked : e.value; };
 function saveSettings() { const o = {}; SETTINGS.forEach(k => o[k] = val(k)); DB.put('kv', { k: 'settings', v: o }).catch(() => {}); }
-function setVals(o, keys) { keys.forEach(k => { const e = $(k); if (!e || o[k] === undefined) return; if (e.type === 'checkbox') e.checked = !!o[k]; else e.value = o[k]; }); }
+function setVals(o, keys) {
+  keys.forEach(k => {
+    const e = $(k); if (!e || o[k] === undefined) return;
+    let v = o[k];
+    if (k === 'shape' && v === 'rounded') v = 'round';
+    if (e.type === 'checkbox') e.checked = !!v; else e.value = v;
+    if (e.tagName === 'SELECT' && e.value !== String(v) && e.options.length) e.selectedIndex = 0;
+  });
+  if (keys.includes('shape')) markShape();
+}
+/* ---------------- shapes and deformations (lists come from core.js) ---------------- */
+const shapeIcon = (id, ratio) => { const w = (ratio || 1.5) * 22, h = 22, d = VS.shapeD(id, w, h, 5); return `<svg width="34" height="26" viewBox="-1 -1 ${w + 2} 24"><path d="${d}" fill="currentColor"/></svg>`; };
+$('shape').innerHTML = VS.SHAPES.map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
+$('shapePick').innerHTML = VS.SHAPES.map(([id, name, r]) => `<button type="button" data-shape="${id}" title="${esc(name)}" aria-label="${esc(name)}">${shapeIcon(id, r)}</button>`).join('');
+$('wpType').innerHTML = VS.EFFECTS.map(([id, name], i) => `<option value="${id}">${i ? String(i).padStart(2, '0') + ' · ' : ''}${esc(name)}</option>`).join('');
+$('pkShape').innerHTML = '<option value="">как у всех</option>' + VS.SHAPES.map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
+$('pkWarp').innerHTML = '<option value="">как у всех</option>' + VS.EFFECTS.map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
+function markShape() { const v = $('shape').value; for (const b of $('shapePick').children) b.setAttribute('aria-pressed', b.dataset.shape === v); }
+$('shapePick').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('shape').value = b.dataset.shape; markShape(); syncWhen(); saveSettings(); };
+const SHAPE_NAME = Object.fromEntries(VS.SHAPES.map(s => [s[0], s[1]])), EFFECT_NAME = Object.fromEntries(VS.EFFECTS.map(s => [s[0], s[1]]));
+
 function loadSettings(o) {
   if (!o) return;
   // stage 1 kept only a background colour
@@ -241,7 +261,9 @@ async function addItems(list) {
   if (added) queuePrepare();
   return added;
 }
-const strip = it => ({ id: it.id, name: it.name, caption: it.caption, svg: it.svg, meta: it.meta, sha1: it.sha1, lic: it.lic, note: it.note, iso: it.iso, hash: it.hash, order: it.order });
+const strip = it => ({ id: it.id, name: it.name, caption: it.caption, svg: it.svg, meta: it.meta, sha1: it.sha1, lic: it.lic, note: it.note, iso: it.iso, hash: it.hash, order: it.order, ov: it.ov || null, prep: it.prep && it.prep.status === 'ok' && it.packed ? it.prep : null, packed: it.prep && it.prep.status === 'ok' ? it.packed || null : null });
+/** The item's own settings, as the worker reads them. */
+function ovOf(it) { const o = it.ov; if (!o) return null; const r = {}; if (o.shape) r.shape = o.shape; if (o.box) r.box = o.box; if (o.sticker != null) r.sticker = o.sticker; if (o.warp) r.warp = o.warp === 'off' ? { type: 'off' } : { type: o.warp, power: +$('wpPow').value || 50, reverse: $('wpRev').checked }; return Object.keys(r).length ? r : null; }
 async function addSelected() {
   const pick = state.results.filter(r => state.selected.has(r.id) && !state.items.some(i => i.id === r.id));
   if (!pick.length) return toast('Ничего не выбрано');
@@ -317,10 +339,129 @@ function renderSet() {
     if (it.iso) b.push('<span class="badge" title="Знак ISO 7010: Zoonar такие отклонял, проверь правила стока">ISO</span>');
     if (it.dup) b.push(`<span class="badge bad" title="Тот же файл, что «${esc(it.dup)}»">дубль</span>`);
     else if (it.similar) b.push(`<span class="badge" title="Очень похож на «${esc(it.similar)}». Стоки отклоняют слишком похожие работы.">похож</span>`);
+    if (it.ov) {
+      const o = it.ov, t = [o.shape && SHAPE_NAME[o.shape], o.box && 'фон обрезан', o.sticker === true && 'наклейка', o.sticker === false && 'без наклейки', o.warp && (o.warp === 'off' ? 'без деформации' : EFFECT_NAME[o.warp])].filter(Boolean);
+      if (t.length) b.push(`<span class="badge own" title="Свои настройки: ${esc(t.join(', '))}">${esc(t[0])}${t.length > 1 ? ' +' + (t.length - 1) : ''}</span>`);
+    }
     const tip = [it.note, it.meta?.author && 'Автор: ' + it.meta.author, p && p.status === 'ok' && ('Цветов: ' + p.colors + ', обработка ' + (p.ms / 1000).toFixed(1) + ' с')].filter(Boolean).join('\n');
-    return `<li data-i="${i}"><img src="${it._url || (it._url = URL.createObjectURL(new Blob([it.svg], { type: 'image/svg+xml' })))}" alt="" title="${esc(it.name)}"><span class="dot ${it.lic || 'grey'}" title="${esc(tip)}"></span><input value="${esc(it.caption)}" data-i="${i}" title="Подпись под работой">${b.join('')}<button class="rm" data-i="${i}" title="Убрать из набора">×</button></li>`;
+    return `<li data-i="${i}"${state.picked.has(it.id) ? ' class="on"' : ''}><input type="checkbox" class="pick" data-id="${esc(it.id)}"${state.picked.has(it.id) ? ' checked' : ''} title="Выделить, чтобы дать свои настройки"><img src="${it._url || (it._url = URL.createObjectURL(new Blob([it.svg], { type: 'image/svg+xml' })))}" alt="" title="${esc(it.name)}"><span class="dot ${it.lic || 'grey'}" title="${esc(tip)}"></span><input class="cap" value="${esc(it.caption)}" data-i="${i}" title="Подпись под работой">${b.join('')}<button class="rm" data-i="${i}" title="Убрать из набора">×</button></li>`;
   }).join('');
+  renderPicks();
 }
+/* ---------------- own settings for picked works ---------------- */
+function renderPicks() {
+  for (const id of [...state.picked]) if (!state.items.some(i => i.id === id)) state.picked.delete(id);
+  const n = state.picked.size;
+  $('pickCount').textContent = n ? 'выбрано: ' + n : 'отметь работы, чтобы дать им свою форму';
+  $('pickBar').hidden = !n;
+  if (!n) return;
+  const sel = state.items.filter(i => state.picked.has(i.id));
+  const same = f => { const v = sel.map(f); return v.every(x => x === v[0]) ? v[0] : null; };
+  $('pkShape').value = same(i => (i.ov && i.ov.shape) || '') ?? '';
+  const st = same(i => i.ov && i.ov.sticker != null ? (i.ov.sticker ? '1' : '0') : '');
+  $('pkSticker').value = st ?? '';
+  $('pkWarp').value = same(i => (i.ov && i.ov.warp) || '') ?? '';
+}
+function setOwn(fn) {
+  for (const it of state.items) {
+    if (!state.picked.has(it.id)) continue;
+    const o = Object.assign({}, it.ov || {}); fn(o);
+    for (const k of Object.keys(o)) if (o[k] == null || o[k] === '') delete o[k];
+    it.ov = Object.keys(o).length ? o : null;
+    DB.put('items', strip(it)).catch(() => {});
+  }
+  renderSet();
+}
+$('setList').addEventListener('change', e => {
+  if (!e.target.classList.contains('pick')) return;
+  const id = e.target.dataset.id;
+  if (e.target.checked) state.picked.add(id); else state.picked.delete(id);
+  e.target.closest('li').classList.toggle('on', e.target.checked);
+  renderPicks();
+});
+$('pickAll').onclick = () => { state.items.forEach(i => state.picked.add(i.id)); renderSet(); };
+$('pickNone').onclick = () => { state.picked.clear(); renderSet(); };
+$('pkShape').onchange = () => { const v = $('pkShape').value; setOwn(o => { o.shape = v || null; if (!v) o.box = null; }); };
+$('pkSticker').onchange = () => { const v = $('pkSticker').value; setOwn(o => { o.sticker = v === '' ? null : v === '1'; }); };
+$('pkWarp').onchange = () => { const v = $('pkWarp').value; setOwn(o => { o.warp = v || null; }); };
+$('pkReset').onclick = () => setOwn(o => { for (const k of Object.keys(o)) delete o[k]; });
+$('pkDetect').onclick = async () => {
+  const ids = state.items.filter(i => state.picked.has(i.id) && i.prep && i.prep.status === 'ok').map(i => i.id);
+  if (!ids.length) return toast('Выбранные работы ещё обрабатываются');
+  try {
+    const r = await call({ type: 'detect', ids, gradients: $('gradients').checked });
+    const found = new Map(r.shapes.map(x => [x.id, x]));
+    let n = 0;
+    for (const it of state.items) {
+      const d = found.get(it.id); if (!d) continue;
+      const o = Object.assign({}, it.ov || {});
+      if (d.shape !== 'rect') { o.shape = d.shape; o.box = d.box; n++; } else { delete o.shape; delete o.box; }
+      it.ov = Object.keys(o).length ? o : null;
+      DB.put('items', strip(it)).catch(() => {});
+    }
+    renderSet();
+    toast(n ? `Форма найдена у ${n} из ${ids.length}: круг, треугольник или квадрат` : 'Особой формы не нашлось: работы остаются как есть');
+  } catch (e) { toast('Не получилось: ' + e.message); }
+};
+
+/* ---------------- saved processing and set archive ---------------- */
+/** Hands the kept processing results back to the worker, so nothing is processed twice. */
+async function restorePrepared(items) {
+  items = (items || state.items).filter(i => i.prep && i.prep.status === 'ok' && i.prep.check === CHECK && !i.prep.grad && i.packed);
+  for (let k = 0; k < items.length; k += 20) {
+    const part = items.slice(k, k + 20);
+    try {
+      const r = await call({ type: 'restore', items: part.map(i => ({ id: i.id, svg: i.svg, packed: i.packed })) });
+      for (const id of r.bad) { const it = state.items.find(i => i.id === id); if (it) { it.prep = null; it.packed = null; } }
+    } catch (e) { part.forEach(i => { i.prep = null; i.packed = null; }); }
+  }
+  for (const it of state.items) if (it.prep && it.prep.status === 'ok' && !it.packed && !it.prep.grad) it.prep = null;
+  renderSet();
+}
+const blobToData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+$('setSave').onclick = async () => {
+  if (!state.items.length) return toast('Набор пуст');
+  if (stillBusy()) return toast('Дождись конца обработки: тогда архив откроется без ожидания');
+  try {
+    const textures = [];
+    for (const t of state.textures) textures.push({ id: t.id, name: t.name, kind: t.kind, data: t.kind === 'svg' ? t.data : await blobToData(t.data) });
+    const doc = { kind: 'vector-studio-2-set', v: 1, at: new Date().toISOString(), check: CHECK, items: state.items.map(strip), settings: getVals(SETTINGS), styles: state.styles, textures };
+    const gz = await new Response(new Blob([JSON.stringify(doc)]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(gz); a.download = ($('fileName').value.trim() || 'vector-set').replace(/[^\w.-]+/g, '-') + '.vsset';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+    toast(`Архив набора сохранён: ${state.items.length} работ, ${(gz.size / 1048576).toFixed(1)} МБ`);
+  } catch (e) { toast('Не сохранилось: ' + e.message, 6000); }
+};
+$('setOpen').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const txt = await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    const doc = JSON.parse(txt);
+    if (doc.kind !== 'vector-studio-2-set' || !Array.isArray(doc.items)) throw Error('это не архив набора Vector Studio 2');
+    if (state.items.length && !confirm(`Заменить текущий набор (${state.items.length}) архивом (${doc.items.length})?`)) return;
+    // clear the current set
+    call({ type: 'forget', ids: state.items.map(i => i.id) }).catch(() => {});
+    for (const it of state.items) { DB.del('items', it.id).catch(() => {}); if (it._url) URL.revokeObjectURL(it._url); }
+    state.items = doc.items.map((it, i) => Object.assign(it, { order: i }));
+    state.picked.clear();
+    for (const it of state.items) { Object.assign(it, licence(it.meta, it.name)); await DB.put('items', strip(it)).catch(() => {}); }
+    for (const t of doc.textures || []) {
+      if (state.textures.some(x => x.id === t.id)) continue;
+      const data = t.kind === 'svg' ? t.data : await (await fetch(t.data)).blob();
+      const tt = { id: t.id, name: t.name, kind: t.kind, data }; state.textures.push(tt); await DB.put('textures', tt).catch(() => {});
+    }
+    for (const st of doc.styles || []) if (st && st.name && !state.styles.some(x => x.name === st.name)) state.styles.push(st);
+    saveStyles(); renderStyles(''); renderTexOptions();
+    if (doc.settings) { loadSettings(doc.settings); syncWhen(); saveSettings(); }
+    if ($('texSel').value) loadTexture($('texSel').value);
+    await restorePrepared();
+    renderSet(); renderResults();
+    queuePrepare();
+    toast(`Архив открыт: ${state.items.length} работ`);
+  } catch (err) { toast('Не открылся: ' + err.message, 6000); }
+};
 
 /* ---------------- background preparation ---------------- */
 let preparing = false;
@@ -339,6 +480,7 @@ async function queuePrepare() {
         const r = await call({ type: 'prepare', id: it.id, svg: it.svg, gradients: grad });
         it.prep = { status: 'ok', grad, check: CHECK, colors: r.colors, stats: r.stats, ms: r.ms, vb: r.vb };
         it.prep.diff = await compareRender(it.svg, r.preview, r.vb);
+        if (!grad) { it.packed = r.packed || null; DB.put('items', strip(it)).catch(() => {}); }
       } catch (e) { it.prep = { status: 'error', grad, error: e.message }; }
       renderSetSoon();
     }
@@ -437,18 +579,23 @@ function options(v) {
   const tex = v.texSel;
   const n = (x, d) => { const k = parseFloat(x); return isNaN(k) ? d : k; };
   return {
-    cols: n(v.cols, 0), ratio: n(v.ratio, 1.5), cellW: n(v.cellW, 600) || 600, gap: n(v.gap, 60), margin: n(v.margin, 120),
+    cols: n(v.cols, 0), ratio: v.ratio === 'custom' ? Math.max(0.2, Math.min(5, n(v.rw, 3) / (n(v.rh, 2) || 1))) : n(v.ratio, 1.5),
+    mode: v.fitMode || 'smart', align: v.align || 'smart',
+    warp: v.wpType && v.wpType !== 'off' ? { type: v.wpType, power: n(v.wpPow, 50), reverse: !!v.wpRev } : null,
+    stickerMax: state.items.some(i => i.ov && i.ov.sticker === true) ? n(v.stW, 16) : 0,
+    cellW: n(v.cellW, 600) || 600, gap: n(v.gap, 60), margin: n(v.margin, 120),
     captions: !!v.captions, capSize: n(v.capSize, 40) || 40, capColor: v.capColor,
     fit: !!v.fit, centerLast: !!v.centerLast, cutCaptions: !!v.cutCaptions,
     gradients: !!v.gradients, dec: n(v.dec, 1), minArea: n(v.minArea, 0.5),
     texture: tex ? { id: tex, size: n(v.texSize, 1) || 1, rotate: n(v.texRot, 0) } : null,
     style: {
-      header: { on: !!v.hdOn, title: v.hdTitle, sub: v.hdSub, size: n(v.hdSize, 180), subSize: Math.round(n(v.hdSize, 180) * 0.42), align: v.hdAlign, color: v.hdColor, subColor: v.hdSubColor, band: v.hdBand, bandColor: v.hdBandColor },
+      header: { on: !!v.hdOn, title: v.hdTitle, sub: v.hdSub, size: n(v.hdSize, 180), subSize: Math.round(n(v.hdSize, 180) * 0.42), align: v.hdAlign, color: v.hdColor, subColor: v.hdSubColor, band: v.hdBand, bandColor: v.hdBandColor, deco: v.hdDeco || 'none' },
       shape: v.shape, radius: n(v.radius, 30),
       frame: { on: !!v.frOn, width: n(v.frW, 12), color: v.frColor },
       shadow: { on: !!v.shOn, dx: n(v.shX, 10), dy: n(v.shY, 12), color: v.shColor },
       card: { on: !!v.cdOn, color: v.cdColor, pad: n(v.cdPad, 28), radius: n(v.cdRadius, 30) },
       bg: { kind: v.bgKind || 'none', color: v.bgC1, color2: v.bgC2, dir: v.bgDir, scale: n(v.bgScale, 1) },
+      sticker: { on: !!v.stOn, width: n(v.stW, 16), color: v.stColor || '#ffffff' },
     },
   };
 }
@@ -463,7 +610,7 @@ async function build() {
   $('build').disabled = true; $('progress').style.width = '0';
   $('buildInfo').textContent = 'Собираю…';
   try {
-    const r = await call({ type: 'build', entries: ready.map(i => ({ id: i.id, caption: i.caption, name: i.name })), options: options() }, p => { $('progress').style.width = (p * 100).toFixed(0) + '%'; });
+    const r = await call({ type: 'build', entries: ready.map(i => ({ id: i.id, caption: i.caption, name: i.name, ov: ovOf(i) })), options: options() }, p => { $('progress').style.width = (p * 100).toFixed(0) + '%'; });
     state.svg = r.svg; state.report = r.report;
     if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
@@ -575,10 +722,12 @@ function looks(pal) {
   const warm = '#ffd166';
   const base = { hdOn: true, cols: 0, margin: 120, captions: true };
   return [
-    { name: 'Чистая классика', desc: 'Белый фон, заголовок по центру', v: { ...base, hdAlign: 'center', hdColor: '#1a1a1a', hdSubColor: '#777777', hdBand: 'none', shape: 'rect', frOn: false, shOn: false, cdOn: false, bgKind: 'solid', bgC1: '#ffffff', capColor: '#1a1a1a', gap: 60 } },
-    { name: 'Карточки', desc: 'Белые карточки с тенью, мягкий фон', v: { ...base, hdAlign: 'left', hdColor: mix(a2, '#000000', 0.35), hdSubColor: '#55606e', hdBand: 'line', hdBandColor: a1, shape: 'rounded', radius: 22, frOn: false, shOn: true, shX: 10, shY: 12, shColor: mix(mix(a1, '#ffffff', 0.86), '#000000', 0.2), cdOn: true, cdColor: '#ffffff', cdPad: 28, cdRadius: 30, bgKind: 'solid', bgC1: mix(a1, '#ffffff', 0.86), capColor: '#22313f', gap: 60 } },
-    { name: 'Значки', desc: 'Круги с белой рамкой на тёмном фоне', v: { ...base, hdAlign: 'center', hdColor: '#ffffff', hdSubColor: mix(a1, '#ffffff', 0.55), hdBand: 'none', shape: 'circle', frOn: true, frW: 14, frColor: '#ffffff', shOn: false, cdOn: false, bgKind: 'dots', bgC1: navy, bgC2: mix(navy, '#ffffff', 0.12), bgScale: 1, capColor: '#ffffff', gap: 60 } },
-    { name: 'Яркий плакат', desc: 'Цветная полоса, рамки, тени, полоски', v: { ...base, hdAlign: 'center', hdColor: '#ffffff', hdSubColor: mix(warm, '#ffffff', 0.3), hdBand: 'band', hdBandColor: a1, shape: 'rounded', radius: 20, frOn: true, frW: 12, frColor: '#ffffff', shOn: true, shX: 12, shY: 12, shColor: '#1a1a1a', cdOn: false, bgKind: 'stripes', bgC1: mix(warm, '#ffffff', 0.75), bgC2: mix(warm, '#ffffff', 0.55), bgScale: 1.2, capColor: '#1a1a1a', gap: 80 } },
+    { name: 'Чистая классика', desc: 'Белый фон, лента из цветов набора', v: { ...base, hdDeco: 'stripes', stOn: false, hdAlign: 'center', hdColor: '#1a1a1a', hdSubColor: '#777777', hdBand: 'none', shape: 'rect', frOn: false, shOn: false, cdOn: false, bgKind: 'solid', bgC1: '#ffffff', capColor: '#1a1a1a', gap: 60 } },
+    { name: 'Карточки', desc: 'Белые карточки с тенью, мягкий фон', v: { ...base, hdDeco: 'blocks', stOn: false, hdAlign: 'left', hdColor: mix(a2, '#000000', 0.35), hdSubColor: '#55606e', hdBand: 'line', hdBandColor: a1, shape: 'rounded', radius: 22, frOn: false, shOn: true, shX: 10, shY: 12, shColor: mix(mix(a1, '#ffffff', 0.86), '#000000', 0.2), cdOn: true, cdColor: '#ffffff', cdPad: 28, cdRadius: 30, bgKind: 'solid', bgC1: mix(a1, '#ffffff', 0.86), capColor: '#22313f', gap: 60 } },
+    { name: 'Значки', desc: 'Круги с рамкой, фигуры вокруг заголовка', v: { ...base, hdDeco: 'confetti', stOn: false, hdAlign: 'center', hdColor: '#ffffff', hdSubColor: mix(a1, '#ffffff', 0.55), hdBand: 'none', shape: 'circle', frOn: true, frW: 14, frColor: '#ffffff', shOn: false, cdOn: false, bgKind: 'dots', bgC1: navy, bgC2: mix(navy, '#ffffff', 0.12), bgScale: 1, capColor: '#ffffff', gap: 60 } },
+    { name: 'Яркий плакат', desc: 'Цветная полоса, ряд мини-работ, тени', v: { ...base, hdDeco: 'parade', stOn: false, hdAlign: 'center', hdColor: '#ffffff', hdSubColor: mix(warm, '#ffffff', 0.3), hdBand: 'band', hdBandColor: a1, shape: 'rounded', radius: 20, frOn: true, frW: 12, frColor: '#ffffff', shOn: true, shX: 12, shY: 12, shColor: '#1a1a1a', cdOn: false, bgKind: 'stripes', bgC1: mix(warm, '#ffffff', 0.75), bgC2: mix(warm, '#ffffff', 0.55), bgScale: 1.2, capColor: '#1a1a1a', gap: 80 } },
+    { name: 'Наклейки', desc: 'Белый край по контуру, тень, волны в шапке', v: { ...base, hdDeco: 'wave', hdAlign: 'center', hdColor: mix(a2, '#000000', 0.4), hdSubColor: '#55606e', hdBand: 'none', shape: 'round', radius: 26, stOn: true, stW: 16, stColor: '#ffffff', frOn: false, shOn: true, shX: 8, shY: 10, shColor: mix(mix(a1, '#ffffff', 0.7), '#000000', 0.25), cdOn: false, bgKind: 'dots', bgC1: mix(a1, '#ffffff', 0.82), bgC2: mix(a1, '#ffffff', 0.7), bgScale: 1, capColor: '#22313f', gap: 70 } },
+    { name: 'Рамка-герб', desc: 'Щиты с рамкой, двойная рамка у заголовка', v: { ...base, hdDeco: 'frame', hdAlign: 'center', hdColor: mix(a2, '#000000', 0.45), hdSubColor: '#666666', hdBand: 'none', shape: 'shield2', stOn: false, frOn: true, frW: 10, frColor: mix(a1, '#000000', 0.2), shOn: false, cdOn: false, bgKind: 'solid', bgC1: '#fbf8f1', capColor: '#1a1a1a', gap: 70 } },
   ];
 }
 let suggestRun = 0;
@@ -600,7 +749,7 @@ async function suggest() {
     const o = options(Object.assign({}, cur, list[i].v));
     o.texture = null; o.dec = 0; o.minArea = 4;
     try {
-      const r = await call({ type: 'build', entries: ready.map(x => ({ id: x.id, caption: x.caption, name: x.name })), options: o });
+      const r = await call({ type: 'build', entries: ready.map(x => ({ id: x.id, caption: x.caption, name: x.name, ov: ovOf(x) })), options: o });
       if (run !== suggestRun) return;
       const url = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
       state.sugUrls.push(url);
@@ -638,7 +787,7 @@ async function singles() {
   try {
     const used = new Set();
     const byId = new Map();
-    const entries = ready.map(i => { const subj = VSMeta.subject(i.caption, i.name), stem = VSMeta.stem(subj, used); byId.set(i.id, { it: i, stem, subj }); return { id: i.id, caption: i.caption, name: i.name, stem }; });
+    const entries = ready.map(i => { const subj = VSMeta.subject(i.caption, i.name), stem = VSMeta.stem(subj, used); byId.set(i.id, { it: i, stem, subj }); return { id: i.id, caption: i.caption, name: i.name, stem, ov: ovOf(i) }; });
     const o = options();
     const keep = $('sgStyle').checked;
     o.single = { keepStyle: keep, captions: $('sgCaptions').checked };
@@ -657,7 +806,8 @@ async function singles() {
       total += f.bytes;
       jobs.push([stem + '.svg', f.W, f.H, true]);
       const meta = VSMeta.metadata({ caption: subj, colors: f.colors, categories: it.meta && it.meta.categories, texture: !!o.texture,
-        shape: st.shape, card: !!(st.card && st.card.on), frame: !!(st.frame && st.frame.on), shadow: !!(st.shadow && st.shadow.on), captioned: o.single.captions }, { extra, category });
+        shape: (it.ov && it.ov.shape) || st.shape, card: !!(st.card && st.card.on), frame: !!(st.frame && st.frame.on), shadow: !!(st.shadow && st.shadow.on), captioned: o.single.captions,
+        sticker: it.ov && it.ov.sticker != null ? it.ov.sticker : !!(st.sticker && st.sticker.on), warp: (it.ov && it.ov.warp) || (o.warp && o.warp.type) || '' }, { extra, category });
       rows.push({ file: stem + '.' + ext, eps: stem + '.eps', caption: it.caption, meta, source: it.meta, licCheck: it.note, seed: f.seed, sim: f.sim });
       if (f.bad.length) fails.push(it.caption + ' (' + f.bad.join(', ') + ')');
       if (f.tries > 1) rerolls.push(it.caption);
@@ -718,7 +868,7 @@ $('wmFilter').oninput = renderResults;
 $('wmAdd').onclick = addSelected;
 $('localFiles').onchange = e => { addLocal([...e.target.files]); e.target.value = ''; };
 $('setList').addEventListener('input', e => {
-  if (e.target.tagName !== 'INPUT') return;
+  if (!e.target.classList.contains('cap')) return;
   const it = state.items[+e.target.dataset.i]; if (!it) return;
   it.caption = e.target.value; DB.put('items', strip(it)).catch(() => {});
 });
@@ -769,6 +919,7 @@ document.querySelectorAll('.right input, .right select, #stripPrefix, #fileName'
   renderSet();
   try { await call({ type: 'init' }); } catch (e) { toast('Не загрузилось ядро обработки: ' + e.message, 8000); return; }
   if ($('texSel').value) loadTexture($('texSel').value);
+  await restorePrepared();
   queuePrepare();
   for (const it of state.items) if (!it.hash || it.hash.length !== 480) { it.hash = await dhash(it.svg); DB.put('items', strip(it)).catch(() => {}); }
   renderSet();
