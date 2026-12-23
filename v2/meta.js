@@ -92,7 +92,7 @@ function metadata(a, opt) {
   const cols = colorList(a.colors);
   const colPhrase = cols.length ? andList(cols) + (cols.length > 1 ? ' colors' : ' color') : '';
   const round = a.shape === 'circle', square = a.shape === 'square', rounded = a.shape === 'rounded';
-  const look = [round ? 'round badge' : square ? 'square badge' : rounded ? 'rounded card' : '', a.frame ? 'with frame' : '', a.shadow ? 'and shadow' : ''].filter(Boolean).join(' ');
+  const look = [round ? 'round badge' : square ? 'square badge' : rounded ? 'rounded corners' : '', a.frame ? 'with frame' : '', a.shadow ? 'and shadow' : ''].filter(Boolean).join(' ');
   let title, desc;
   if (flag) {
     title = `Flag of ${place}, national symbol of ${place} in ${colPhrase || 'national colors'}.`;
@@ -120,7 +120,8 @@ function metadata(a, opt) {
   if (a.texture) TEX_WORDS.slice(0, 8).forEach(add); else FLAT_WORDS.slice(0, 2).forEach(add);
   if (round) ['circle', 'round', 'badge', 'button'].forEach(add);
   if (square) ['square', 'badge'].forEach(add);
-  if (rounded) ['rounded', 'card'].forEach(add);
+  if (rounded) ['rounded', 'rounded corners'].forEach(add);
+  if (a.card) add('card');
   if (a.frame) add('frame');
   if (a.shadow) add('shadow');
   if (a.captioned) add('label');
