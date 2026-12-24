@@ -45,7 +45,7 @@ h2{font-size:14px;margin:0 0 10px;font-weight:650}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
 .dot.green{background:var(--ok)}.dot.yellow{background:#e0b030}.dot.red{background:var(--bad)}.dot.grey{background:#aaa}
 .grid .dot{position:absolute;top:5px;right:5px;box-shadow:0 0 0 2px #fff}
-.set{list-style:none;margin:8px 0 0;padding:0;overflow:auto;flex:1}
+.set{list-style:none;margin:8px 0 0;padding:0;overflow:auto;flex:1;min-height:240px}
 .set li{display:flex;align-items:center;gap:8px;padding:5px 2px;border-bottom:1px solid #f0eee9}
 .set img{width:46px;height:30px;object-fit:contain;background:#fafaf8;border-radius:3px;flex:none}
 .set input{flex:1;min-width:0;border-color:transparent;padding:3px 6px}
