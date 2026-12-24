@@ -109,8 +109,34 @@ function metadata(a, opt) {
   const dw = DRAWW[fx.draw], ww = WEARW[fx.wear], gw = GLOWW[fx.glow];
   const fxTitle = [gw && fx.glow === 'neon' ? gw[0] : '', dw ? dw[0] : '', ww ? ww[0] : '', gw && fx.glow === 'glow' ? gw[0] : '', fx.outline && fx.outline !== 'none' ? 'hand drawn outline' : ''].filter(Boolean).join(', ');
   const fxDesc = [dw ? dw[1] : '', ww ? 'with ' + ww[0] + ' for an aged look' : '', gw ? (fx.glow === 'neon' ? 'glowing like neon tubes' : gw[0]) : ''].filter(Boolean).join(', ');
+  // stage 6: works merged from 2–4 others
+  const MERGEW = { halves: ['split in vertical halves', 'joined side by side in vertical halves', ['split', 'half', 'side by side']],
+    rows: ['split in horizontal halves', 'stacked in horizontal halves', ['split', 'half', 'stacked']], diag: ['split diagonally', 'split along a diagonal line', ['diagonal', 'split', 'half']],
+    cross: ['in a diagonal cross split', 'split by a diagonal cross', ['diagonal cross', 'split', 'combined']], pie: ['in a pinwheel of sectors', 'cut into alternating sectors like a pinwheel', ['pinwheel', 'sectors', 'combined']],
+    quarters: ['quartered like a coat of arms', 'set in quarters like a quartered coat of arms', ['quartered', 'quarters', 'combined']],
+    heart: ['in a heart made of halves', 'forming one heart made of their halves', ['heart', 'love', 'heart shape']], badge: ['in a round badge made of halves', 'forming one round badge from their halves', ['badge', 'round', 'circle']],
+    puzzle: ['as connected puzzle pieces', 'as puzzle pieces locked together', ['puzzle', 'puzzle pieces', 'teamwork', 'connection']],
+    stripes: ['in alternating stripes', 'woven together in alternating stripes', ['stripes', 'striped', 'mixed']], checks: ['in a checkered pattern', 'mixed in a checkered pattern', ['checkered', 'checks', 'pattern']],
+    mosaic: ['in a triangle mosaic', 'mixed in a geometric mosaic of triangles', ['mosaic', 'geometric', 'triangles']],
+    overlap: ['waving together, overlapping', 'waving side by side and overlapping', ['waving flags', 'waving', 'fabric']],
+    crossed: ['crossed on flagpoles', 'crossed on wooden flagpoles', ['crossed flags', 'flagpole', 'flagpoles']], blend: ['blending in color steps', 'blending into each other in solid color steps', ['blend', 'transition', 'gradient steps']] };
+  let mg = null;
+  if (a.merge && Array.isArray(a.merge.parts) && a.merge.parts.length > 1) {
+    const parts = a.merge.parts.map(p => { const c = cleanCaption(p), f = /^(?:the\s+)?flag\s+of\s+(the\s+)?(.+)$/i.exec(c); return f ? { flag: true, name: (f[1] ? 'the ' : '') + titleCase(f[2]).replace(/^The\s+/, 'the ') } : { flag: /\bflag\b/i.test(c), name: titleCase(c) }; });
+    let w = MERGEW[a.merge.kind] || ['combined', 'combined into one design', ['combined']];
+    if (parts.length > 2) w = [w[0].replace('halves', 'parts'), w[1].replace('halves', 'parts'), w[2]];
+    mg = { flags: parts.every(p => p.flag), names: parts.map(p => p.name), w, n: parts.length };
+  }
   let title, desc;
-  if (flag) {
+  if (mg) {
+    const list = andList(mg.names), what = mg.flags ? 'Flags of ' + list : list;
+    title = `${what} ${mg.w[0]}, symbol of friendship and partnership between ${list}.`;
+    title += fxTitle ? ' ' + fxTitle[0].toUpperCase() + fxTitle.slice(1) + (a.texture ? ', grunge texture' : '') : a.texture ? ' Grunge scratched texture, worn distressed design' : ' Flat design' + (colPhrase ? ' in ' + colPhrase : '');
+    if (look) title += ', ' + look;
+    title += '. International relations and cooperation concept.';
+    desc = `The ${mg.flags ? 'national flags of ' + list : list} ${mg.w[1]}, a symbol of friendship and cooperation between ${list}` + (colPhrase ? ', in ' + colPhrase : '') + (fxDesc ? ', ' + fxDesc : '') + (a.texture ? ', with a grunge texture' : '') + (look ? ', shown as a ' + look : '') +
+      '. For news, politics, diplomacy, business, sport, travel and international designs.';
+  } else if (flag) {
     title = `${waving ? 'Waving flag' : 'Flag'} of ${place}, national symbol of ${place} in ${colPhrase || 'national colors'}.`;
     title += fxTitle ? ' ' + fxTitle[0].toUpperCase() + fxTitle.slice(1) + (a.texture ? ', grunge texture' : '') : a.texture ? ' Grunge scratched texture, worn distressed retro design' : ' Flat design, clean shapes and national colors';
     if (look) title += ', ' + look;
@@ -130,7 +156,12 @@ function metadata(a, opt) {
   const k = [];
   const add = w => { w = String(w || '').toLowerCase().replace(FORMAT, ' ').replace(/[^a-z0-9' -]+/g, ' ').replace(/\s+/g, ' ').trim(); if (w && w.length > 1 && w.length <= 40) k.push(w); };
   for (const w of String(opt.extra || '').split(/[,;\n]+/)) add(w);
-  if (flag) { add(placeKw); add('flag of ' + placeKw); add(placeKw + ' flag'); add('national flag'); add('flag'); }
+  if (mg) {
+    for (const nm of mg.names) { const p = nm.replace(/^the\s+/i, ''); add(p); if (mg.flags) { add('flag of ' + p); add(p + ' flag'); } }
+    ['friendship', 'partnership', 'cooperation'].forEach(add); mg.w[2].forEach(add);
+    if (mg.flags) ['flags', 'national flags'].forEach(add);
+    ['relations', 'alliance', 'diplomacy', 'international relations', mg.n === 2 ? 'bilateral' : 'multilateral', 'together', 'unity', 'agreement', 'union', 'support', 'solidarity'].forEach(add);
+  } else if (flag) { add(placeKw); add('flag of ' + placeKw); add(placeKw + ' flag'); add('national flag'); add('flag'); }
   for (const w of words(cap)) add(w);
   cols.forEach(add);
   if (gw && fx.glow === 'neon') gw[1].forEach(add);
@@ -150,7 +181,7 @@ function metadata(a, opt) {
   if (a.shadow) add('shadow');
   if (a.captioned) add('label');
   for (const cat of String(a.categories || '').split('|')) for (const w of words(cat)) if (!/^(flags?|uploaded|bot|license|cc|pd|by|sa|self|published|created|with|inkscape|valid|invalid|images?|media|location|needing|categories|svgs?)$/.test(w)) add(w);
-  (isFlag ? POOL_FLAG : POOL_ANY).forEach(add);
+  (isFlag || (mg && mg.flags) ? POOL_FLAG : POOL_ANY).forEach(add);
   if (a.texture || ww) TEX_WORDS.slice(8).forEach(add); else if (!dw && !gw) FLAT_WORDS.slice(2).forEach(add);
   POOL_ANY.forEach(add);
   const seen = new Set(), list = [];

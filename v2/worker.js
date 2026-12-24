@@ -1,5 +1,5 @@
 /* Vector Studio v2 — background worker: all geometry happens here, the page stays responsive. */
-importScripts('vendor/pathkit.js', 'vendor/opentype.min.js', 'core.js?v=5a');
+importScripts('vendor/pathkit.js', 'vendor/opentype.min.js', 'core.js?v=6a');
 
 let ready = null;
 const cache = new Map();   // key -> prepared item
@@ -127,6 +127,34 @@ onmessage = async ev => {
       textures.set(m.id, t);
       const parts = t.mask.toCmds().filter(c => c[0] === 0).length;
       return reply({ ok: true, id: m.id, w: t.w, h: t.h, side: t.side, parts, preview: tilePreview(t) });
+    }
+    if (m.type === 'merge') {
+      const preps = m.ids.map(id => cache.get(keyOf(id, m.gradients)));
+      if (preps.some(p => !p)) throw new Error('Работы ещё обрабатываются');
+      // the work re-proportioned to a part (stripes stretch, emblems keep their shape), shared with the smart fit
+      const fit = (i, R) => {
+        const id = m.ids[i], base = preps[i];
+        if (!srcs.has(id) || Math.abs(R - base.vb[2] / base.vb[3]) < 0.01) return base;
+        const key = keyOf(id, m.gradients) + '|s' + R.toFixed(3) + '|rect';
+        if (!cache.has(key)) {
+          const p = VS.prepare(srcs.get(id), { gradients: !!m.gradients, smart: { ratio: R, shape: 'rect', radius: 0 } });
+          p.focus = base.focus;
+          cache.set(key, p);
+        }
+        const p = cache.get(key), f = base.focus;
+        if (!f) return { vb: p.vb, groups: p.groups, focus: null };
+        // symbols keep their size and move with the stretched fields
+        const sx = p.vb[2] / base.vb[2], hw = (f[2] - f[0]) / 2, hh = (f[3] - f[1]) / 2, cx = ((f[0] + f[2]) / 2 - base.vb[0]) * sx, cy = (f[1] + f[3]) / 2 - base.vb[1];
+        return { vb: p.vb, groups: p.groups, focus: [cx - hw, cy - hh, cx + hw, cy + hh] };
+      };
+      const out = [];
+      for (let k = 0; k < m.kinds.length; k++) {
+        VS.resetOpFailures();
+        try { const r = VS.mergeSVG(preps, m.kinds[k], { fit }); out.push({ kind: m.kinds[k], svg: r.svg }); }
+        catch (err) { out.push({ kind: m.kinds[k], error: err && err.message || String(err) }); }
+        postMessage({ rid: m.rid, progress: (k + 1) / m.kinds.length });
+      }
+      return reply({ ok: true, results: out });
     }
     if (m.type === 'palette') {
       const preps = m.ids.map(id => cache.get(keyOf(id, m.gradients))).filter(Boolean);

@@ -117,3 +117,9 @@ h2{font-size:14px;margin:0 0 10px;font-weight:650}
 .badge.own{background:#e5ecff;color:#2a4fb0}
 .row.num{display:flex;align-items:center;gap:6px}
 .row.num input{width:70px}
+
+.mergebox{display:grid;gap:6px;margin-top:4px;padding-top:8px;border-top:1px solid #e2ddd2}
+.mergebox .chk{justify-content:flex-start}
+.mergebox .progress{height:4px;width:100%}
+#mgCtl{display:grid;gap:6px}
+.badge.merge{background:#e8f0ff;color:#2c4a8a}

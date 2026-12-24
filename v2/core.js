@@ -2532,6 +2532,288 @@ function buildSingle(entry, o, prior, seedBase) {
 }
 VS.buildSingle = buildSingle;
 
+/* ---------------- stage 6: merging 2–4 works ---------------- */
+/** [id, name, kind of layout]. */
+const MERGES = [
+  ['halves', 'Пополам по вертикали', 'cut'], ['rows', 'Пополам по горизонтали', 'cut'], ['diag', 'По диагонали', 'cut'], ['cross', 'Крест-накрест', 'cut'],
+  ['pie', 'Вертушка из секторов', 'cut'], ['quarters', 'Четверти', 'cut'],
+  ['heart', 'Сердце из половинок', 'shape'], ['badge', 'Круглый значок из половинок', 'shape'], ['puzzle', 'Кусочки пазла', 'shape'],
+  ['stripes', 'Чередование полос', 'alt'], ['checks', 'Клетка', 'alt'], ['mosaic', 'Мозаика из треугольников', 'alt'],
+  ['overlap', 'Внахлёст, развеваются', 'over'], ['crossed', 'Скрещённые на древках', 'over'],
+  ['blend', 'Ступенчатый переход', 'blend'],
+];
+VS.MERGES = MERGES;
+const rectPts = (x, y, w, h) => [x, y, x + w, y, x + w, y + h, x, y + h];
+/** The part of a convex polygon where nx*x + ny*y <= c. */
+function clipHalf(pts, nx, ny, c) {
+  const out = [], n = pts.length / 2;
+  for (let i = 0; i < n; i++) {
+    const ax = pts[2 * i], ay = pts[2 * i + 1], j = (i + 1) % n, bx = pts[2 * j], by = pts[2 * j + 1];
+    const da = nx * ax + ny * ay - c, db = nx * bx + ny * by - c;
+    if (da <= 0) out.push(ax, ay);
+    if ((da <= 0) !== (db <= 0)) { const t = da / (da - db); out.push(ax + (bx - ax) * t, ay + (by - ay) * t); }
+  }
+  return out;
+}
+function sectorPts(cx, cy, R, a0, a1) {
+  const pts = [cx, cy], n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / (Math.PI / 36)));
+  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(cx + R * Math.cos(a), cy + R * Math.sin(a)); }
+  return pts;
+}
+/** Puzzle edge from p0 to p1 with a knob on side dir (+1/-1): points after p0, ending at p1. */
+function knobEdge(p0, p1, dir) {
+  const ux = p1[0] - p0[0], uy = p1[1] - p0[1], L = Math.hypot(ux, uy), ax = ux / L, ay = uy / L, nx = -ay * dir, ny = ax * dir;
+  const P = (a, b) => [p0[0] + ax * a + nx * b, p0[1] + ay * a + ny * b];
+  const R = 0.08 * L, w = 0.042 * L, c = 0.11 * L, s = Math.sqrt(R * R - w * w), t0 = Math.asin(w / R), out = [];
+  out.push(...P(0.5 * L - w, 0), ...P(0.5 * L - w, c - s));
+  const N = 18;
+  for (let k = 1; k < N; k++) { const t = -t0 - k * (2 * Math.PI - 2 * t0) / N; out.push(...P(0.5 * L + R * Math.sin(t), c - R * Math.cos(t))); }
+  out.push(...P(0.5 * L + w, c - s), ...P(0.5 * L + w, 0), ...p1);
+  return out;
+}
+/** Where each source goes: canvas size, slots (polygon + source), outline, gap and placement rule. */
+function mergeLayout(kind, n) {
+  let W = 1500, H = 1000, slots = [], outline = null, gap = 0, place = 'shift', perSlot = false;
+  const add = (pts, src, box, grow) => slots.push({ pts, src, box, grow });
+  const cx = () => W / 2, cy = () => H / 2;
+  switch (kind) {
+    case 'halves': for (let k = 0; k < n; k++) add(rectPts(k * W / n, 0, W / n, H), k); break;
+    case 'rows': for (let k = 0; k < n; k++) add(rectPts(0, k * H / n, W, H / n), k); break;
+    case 'diag': {
+      // bands along the rising diagonal, of equal area: s = x/W + y/H
+      const cAt = f => f <= 0.5 ? Math.sqrt(2 * f) : 2 - Math.sqrt(2 * (1 - f));
+      for (let k = 0; k < n; k++) {
+        let p = rectPts(0, 0, W, H);
+        if (k < n - 1) p = clipHalf(p, 1 / W, 1 / H, cAt((k + 1) / n));
+        if (k > 0) p = clipHalf(p, -1 / W, -1 / H, -cAt(k / n));
+        add(p, k);
+      }
+      break;
+    }
+    case 'cross': {
+      const map = n === 2 ? [0, 1, 0, 1] : n === 3 ? [0, 1, 0, 2] : [0, 1, 2, 3];
+      [[0, 0, W, 0], [W, 0, W, H], [W, H, 0, H], [0, H, 0, 0]].forEach((e, i) => add([e[0], e[1], e[2], e[3], cx(), cy()], map[i]));
+      break;
+    }
+    case 'pie': {
+      const S = n === 4 ? 8 : 6, R = Math.hypot(W, H);
+      for (let k = 0; k < S; k++) add(sectorPts(cx(), cy(), R, -Math.PI / 2 + k * 2 * Math.PI / S, -Math.PI / 2 + (k + 1) * 2 * Math.PI / S), k % n);
+      place = 'cover';
+      break;
+    }
+    case 'quarters': {
+      const w = W / 2, h = H / 2;
+      if (n === 2) { add(rectPts(0, 0, w, h), 0); add(rectPts(w, 0, w, h), 1); add(rectPts(0, h, w, h), 1); add(rectPts(w, h, w, h), 0); }
+      else if (n === 3) { add(rectPts(0, 0, w, h), 0); add(rectPts(w, 0, w, h), 1); add(rectPts(0, h, W, h), 2); }
+      else { add(rectPts(0, 0, w, h), 0); add(rectPts(w, 0, w, h), 1); add(rectPts(0, h, w, h), 2); add(rectPts(w, h, w, h), 3); }
+      perSlot = true; // like quartered arms: every quarter holds the whole work
+      break;
+    }
+    case 'heart': case 'badge': {
+      W = H = 1200;
+      outline = shapeOutline(kind === 'heart' ? 'heart' : 'circle', [0, 0, W, H], 0);
+      if (kind === 'heart' && n < 4) for (let k = 0; k < n; k++) add(rectPts(k * W / n, 0, W / n, H), k);
+      else if (kind === 'heart') { add(rectPts(0, 0, W / 2, H / 2), 0); add(rectPts(W / 2, 0, W / 2, H / 2), 1); add(rectPts(0, H / 2, W / 2, H / 2), 2); add(rectPts(W / 2, H / 2, W / 2, H / 2), 3); }
+      else {
+        const a0 = { 2: Math.PI / 2, 3: -Math.PI / 2, 4: Math.PI }[n], R = W;
+        for (let k = 0; k < n; k++) add(sectorPts(cx(), cy(), R, a0 + k * 2 * Math.PI / n, a0 + (k + 1) * 2 * Math.PI / n), k);
+      }
+      break;
+    }
+    case 'puzzle': {
+      gap = 0.006 * W;
+      if (n < 4) {
+        const xs = Array.from({ length: n + 1 }, (_, k) => k * W / n);
+        const edges = xs.map((x, k) => k > 0 && k < n ? knobEdge([x, 0], [x, H], k % 2 ? 1 : -1) : [x, H]);
+        for (let k = 0; k < n; k++) {
+          const right = edges[k + 1], left = edges[k];
+          const p = [xs[k], 0, xs[k + 1], 0, ...right];
+          // left edge back up: the neighbour's edge reversed
+          if (k > 0) { const pts = [xs[k], 0, ...left]; for (let i = pts.length - 2; i >= 2; i -= 2) p.push(pts[i], pts[i + 1]); }
+          else p.push(xs[k], H);
+          add(p, k, [xs[k], 0, W / n, H], [0.2 * H, 0]);
+        }
+      } else {
+        const w = W / 2, h = H / 2;
+        const vT = knobEdge([w, 0], [w, h], 1), vB = knobEdge([w, h], [w, H], -1), hL = knobEdge([0, h], [w, h], -1), hR = knobEdge([w, h], [W, h], 1);
+        const rev = (start, e) => { const pts = [...start, ...e], out = []; for (let i = pts.length - 2; i >= 0; i -= 2) out.push(pts[i], pts[i + 1]); return out; };
+        add([0, 0, w, 0, ...vT, ...rev([0, h], hL)], 0, [0, 0, w, h], [0.2 * h, 0.2 * w]);
+        add([w, 0, W, 0, W, h, ...rev([w, h], hR), ...rev([w, 0], vT).slice(0, -2)], 1, [w, 0, w, h], [0.2 * h, 0.2 * w]);
+        add([0, h, ...hL, ...vB, 0, H], 2, [0, h, w, h], [0.2 * h, 0.2 * w]);
+        add([w, h, ...hR, W, H, ...rev([w, h], vB).slice(0, -2)], 3, [w, h, w, h], [0.2 * h, 0.2 * w]);
+      }
+      break;
+    }
+    case 'stripes': { const S = n === 4 ? 8 : n * 3; for (let k = 0; k < S; k++) add(rectPts(k * W / S, 0, W / S, H), k % n); place = 'cover'; break; }
+    case 'checks': {
+      const C = 6, R = 4, w = W / C, h = H / R;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) add(rectPts(c * w, r * h, w, h), n === 2 ? (r + c) % 2 : n === 3 ? (c + 2 * r) % 3 : (c % 2) + 2 * (r % 2));
+      place = 'cover'; break;
+    }
+    case 'mosaic': {
+      const C = 6, R = 4, w = W / C, h = H / R;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+        const x = c * w, y = r * h, A = (r + c) % 2 ? [[x, y, x + w, y, x, y + h], [x + w, y, x + w, y + h, x, y + h]] : [[x, y, x + w, y, x + w, y + h], [x, y, x + w, y + h, x, y + h]];
+        A.forEach((p, t) => add(p, n === 2 ? (r + c + t) % 2 : (2 * (r * C + c) + t) % n));
+      }
+      place = 'cover'; break;
+    }
+  }
+  return { W, H, slots, outline, gap, place, perSlot };
+}
+VS.mergeLayout = mergeLayout;
+/** Matrix that puts a prepared artwork over box, its symbols moved toward target and kept whole if they fit. */
+function placeOver(prep, box, target, canvas, slack) {
+  const [vx, vy, vw, vh] = prep.vb, [bx, by, bw, bh] = box;
+  const cover = Math.max(canvas[2] / vw, canvas[3] / vh), coverBox = Math.max(bw / vw, bh / vh);
+  const f = prep.focus;
+  let s = Math.max(coverBox, cover * (slack || 1));
+  // keep the emblem inside its part when the part is big enough for it
+  if (f && f[2] > f[0] && f[3] > f[1]) s = Math.max(coverBox, Math.min(s, 0.8 * Math.min(bw * (slack > 1 ? 0.7 : 1) / (f[2] - f[0]), bh * (slack > 1 ? 0.7 : 1) / (f[3] - f[1]))));
+  const fx = f ? (f[0] + f[2]) / 2 : vx + vw / 2, fy = f ? (f[1] + f[3]) / 2 : vy + vh / 2;
+  let tx = target[0] - (fx - vx) * s, ty = target[1] - (fy - vy) * s;
+  tx = Math.min(bx, Math.max(bx + bw - vw * s, tx)); ty = Math.min(by, Math.max(by + bh - vh * s, ty));
+  return [s, 0, 0, s, tx - vx * s, ty - vy * s];
+}
+function polyCentroid(list) {
+  let A = 0, X = 0, Y = 0;
+  for (const p of list) {
+    const n = p.length / 2;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n, x0 = p[2 * i], y0 = p[2 * i + 1], x1 = p[2 * j], y1 = p[2 * j + 1], c = x0 * y1 - x1 * y0; A += c; X += (x0 + x1) * c; Y += (y0 + y1) * c; }
+  }
+  return Math.abs(A) > 1e-9 ? [X / (3 * A), Y / (3 * A), Math.abs(A) / 2] : null;
+}
+const visOf = g => g.vis || g.path;
+const hexOf = g => g.hex || toHex(g.color);
+/** Paths of a prepared artwork through matrix m (copies, painter order). */
+function placedGroups(prep, m) { return prep.groups.map(g => { const q = g.path.copy(); pkT(q, m); return { hex: hexOf(g), color: g.color, path: q }; }); }
+function boxOfPaths(list) {
+  let b = null;
+  for (const x of list) { if (isEmpty(x.path)) continue; const q = boundsOf(x.path); b = b ? [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[2]), Math.max(b[3], q[3])] : q; }
+  return b;
+}
+/**
+ * A new artwork from 2–4 prepared ones. Returns { svg, w, h } with flat filled paths only.
+ * kind: one of MERGES.
+ */
+function mergeSVG(preps, kind, opt) {
+  opt = opt || {};
+  const fit = (i, R) => (opt.fit && opt.fit(i, R)) || preps[i];
+  const n = Math.max(2, Math.min(4, preps.length)); preps = preps.slice(0, n);
+  const out = []; // { hex, path } painter order
+  let W = 1500, H = 1000, vbox = null;
+  const kindOf = (MERGES.find(m => m[0] === kind) || [])[2];
+  if (kindOf === 'cut' || kindOf === 'shape' || kindOf === 'alt') {
+    const L = mergeLayout(kind, n);
+    W = L.W; H = L.H;
+    const canvas = [0, 0, W, H], frame = PK.NewPath(); frame.rect(0, 0, W, H);
+    const units = L.perSlot ? L.slots.map(s => [s]) : preps.map((p, i) => L.slots.filter(s => s.src === i));
+    for (const mine of units) {
+      if (!mine.length) continue;
+      const i = mine[0].src;
+      let region = polysPath(mine.map(s => s.pts));
+      region = opR(region, frame, PK.PathOp.INTERSECT) || region;
+      if (L.outline) region = opR(region, L.outline, PK.PathOp.INTERSECT) || region;
+      if (L.gap) { const r2 = shrunk(region, L.gap); region.delete(); region = r2; }
+      if (isEmpty(region)) { region.delete(); continue; }
+      const rb = boundsOf(region);
+      // the nominal part (a puzzle piece without its knobs) when there is one
+      const nb = mine.length === 1 && mine[0].box, gr = (nb && mine[0].grow) || [0, 0];
+      const box = nb ? [nb[0] - gr[0], nb[1] - gr[1], nb[2] + 2 * gr[0], nb[3] + 2 * gr[1]] : [rb[0], rb[1], rb[2] - rb[0], rb[3] - rb[1]];
+      let m;
+      let src = preps[i];
+      if (L.place === 'cover') { src = fit(i, W / H); m = placeOver(src, canvas, [W / 2, H / 2], canvas, 1); }
+      else {
+        const c = polyCentroid(mine.map(s => s.pts)) || [box[0] + box[2] / 2, box[1] + box[3] / 2, box[2] * box[3]];
+        const fill = c[2] / Math.max(1, nb ? nb[2] * nb[3] : box[2] * box[3]);
+        // a part close to a rectangle gets the whole work re-proportioned to it (stripes stretch, emblems keep their shape);
+        // a triangle or wedge gets the work moved so its emblem sits in the wedge
+        if (fill >= 0.7) { src = fit(i, box[2] / box[3]); m = placeOver(src, box, [box[0] + box[2] / 2, box[1] + box[3] / 2], box, 1); }
+        else { src = fit(i, W / H); m = placeOver(src, box, [c[0], c[1]], canvas, 1.3); }
+      }
+      for (const g of placedGroups(src, m)) {
+        const r = opNew(g.path, region, PK.PathOp.INTERSECT); g.path.delete();
+        if (r && !isEmpty(r)) out.push({ hex: g.hex, path: r }); else if (r) r.delete();
+      }
+      region.delete();
+    }
+    frame.delete(); if (L.outline) L.outline.delete();
+    vbox = [0, 0, W, H];
+    if (L.outline) { const b = boxOfPaths(out); if (b) vbox = [b[0], b[1], b[2] - b[0], b[3] - b[1]]; }
+  } else if (kind === 'blend') {
+    const canvas = [0, 0, W, H], per = n > 2 ? 4 : 5, K = (n - 1) * per + 1, bw = W / K;
+    const placed = preps.map((p0, i) => { const p = fit(i, W / H), m = placeOver(p, canvas, [W / 2, H / 2], canvas, 1); return p.groups.map(g => { const q = visOf(g).copy(); pkT(q, m); return { color: g.color, hex: hexOf(g), path: q, b: boundsOf(q) }; }); });
+    const band = k => { const p = PK.NewPath(); p.rect(k * bw - (k ? 0.3 : 0), 0, bw + (k ? 0.3 : 0) + (k < K - 1 ? 0.3 : 0), H); return p; };
+    for (let k = 0; k < K; k++) {
+      const seg = Math.min(n - 2, Math.floor(k / per)), t = (k - seg * per) / per; // 0 = first of the pair, 1 = second
+      const bp = band(k), bb = boundsOf(bp);
+      const cut = list => list.filter(g => overlap(g.b, bb)).map(g => { const r = opNew(g.path, bp, PK.PathOp.INTERSECT); return r && !isEmpty(r) ? { color: g.color, hex: g.hex, path: r, b: boundsOf(r) } : (r && r.delete(), null); }).filter(Boolean);
+      if (t <= 0 || t >= 1) { for (const g of cut(placed[t >= 1 ? seg + 1 : seg])) out.push({ hex: g.hex, path: g.path }); bp.delete(); continue; }
+      const A = cut(placed[seg]), B = cut(placed[seg + 1]);
+      for (const a of A) {
+        for (const b of B) {
+          if (!overlap(a.b, b.b)) continue;
+          const r = opNew(a.path, b.path, PK.PathOp.INTERSECT);
+          if (r && !isEmpty(r)) out.push({ hex: toHex(mixC(b.color, a.color, t)), path: r }); else if (r) r.delete();
+        }
+      }
+      A.concat(B).forEach(g => g.path.delete()); bp.delete();
+    }
+    placed.flat().forEach(g => g.path.delete());
+    vbox = [0, 0, W, H];
+  } else if (kind === 'overlap') {
+    const FW = 1000, dx = 0.6 * FW;
+    let y = 0;
+    preps.forEach((p, i) => {
+      const r = Math.max(1, Math.min(2, p.vb[2] / p.vb[3])), fh = FW / r, box = [i * dx, i * 0.36 * 667, FW, fh];
+      const m = placeOver(p, box, [box[0] + FW / 2, box[1] + fh / 2], box, 1);
+      const fn = warpFn({ type: 'classic', power: 55 }, FW / fh);
+      const list = placedGroups(p, m).map(g => { const clipBox = PK.NewPath(); clipBox.rect(box[0], box[1], box[2], box[3]); const c = opNew(g.path, clipBox, PK.PathOp.INTERSECT) || g.path.copy(); clipBox.delete(); g.path.delete(); const w = warpPath(c, box, fn); c.delete(); return { hex: g.hex, path: w }; });
+      const sil = unionAll(list.map(g => g.path.copy())), rim = grow(sil, 14); sil.delete();
+      out.push({ hex: '#ffffff', path: rim });
+      list.forEach(g => out.push(g));
+      y = Math.max(y, box[1] + fh);
+    });
+    const b = boxOfPaths(out); vbox = b ? [b[0], b[1], b[2] - b[0], b[3] - b[1]] : [0, 0, W, H];
+  } else if (kind === 'crossed') {
+    const PL = 1500, PW = 26, FR = 28, FW = 760;
+    const angles = { 2: [-24, 24], 3: [-30, 0, 30], 4: [-38, -13, 13, 38] }[n];
+    const order = angles.map((a, i) => i).sort((a, b) => Math.abs(angles[b]) - Math.abs(angles[a]));
+    const poles = [], knobs = [];
+    for (const i of order) {
+      const a = angles[i] * Math.PI / 180, ux = Math.sin(a), uy = -Math.cos(a), px = Math.cos(a), py = Math.sin(a);
+      const len = PL * (angles[i] === 0 ? 1.12 : 1), B = [-0.22 * PL * ux, -0.22 * PL * uy], T = [B[0] + len * ux, B[1] + len * uy];
+      poles.push(polysPath([[B[0] - px * PW / 2, B[1] - py * PW / 2, B[0] + px * PW / 2, B[1] + py * PW / 2, T[0] + px * PW / 2, T[1] + py * PW / 2, T[0] - px * PW / 2, T[1] - py * PW / 2]]));
+      const k = PK.NewPath(); k.ellipse(T[0] + ux * FR * 0.8, T[1] + uy * FR * 0.8, FR, FR, 0, 0, Math.PI * 2, false); knobs.push(k);
+      const p = preps[i], r = Math.max(1.2, Math.min(2, p.vb[2] / p.vb[3])), fh = FW / r, box = [0, 0, FW, fh];
+      const m0 = placeOver(p, box, [FW / 2, fh / 2], box, 1), fn = warpFn({ type: 'gentle', power: 45 }, r);
+      const side = angles[i] < 0 ? -1 : 1, A = [T[0] - ux * FR * 0.4 + px * side * PW / 2, T[1] - uy * FR * 0.4 + py * side * PW / 2];
+      const M = [side * px, side * py, -ux, -uy, A[0], A[1]];
+      for (const g of placedGroups(p, m0)) {
+        const clipBox = PK.NewPath(); clipBox.rect(0, 0, FW, fh);
+        const c = opNew(g.path, clipBox, PK.PathOp.INTERSECT) || g.path.copy(); clipBox.delete(); g.path.delete();
+        const w = warpPath(c, box, fn); c.delete(); pkT(w, M);
+        out.push({ hex: g.hex, path: w });
+      }
+    }
+    poles.forEach(q => out.push({ hex: '#6b4a2b', path: q }));
+    knobs.forEach(q => out.push({ hex: '#d4a62a', path: q }));
+    const b = boxOfPaths(out); vbox = b ? [b[0], b[1], b[2] - b[0], b[3] - b[1]] : [0, 0, W, H];
+  } else throw new Error('Неизвестный способ слияния');
+  // margin around shapes that do not fill a rectangle
+  if (kind === 'overlap' || kind === 'crossed' || kind === 'heart' || kind === 'badge') { const e = 0.02 * Math.max(vbox[2], vbox[3]); vbox = [vbox[0] - e, vbox[1] - e, vbox[2] + 2 * e, vbox[3] + 2 * e]; }
+  const k = 1500 / Math.max(vbox[2], vbox[3]), m = [k, 0, 0, k, -vbox[0] * k, -vbox[1] * k];
+  const w = +(vbox[2] * k).toFixed(2), h = +(vbox[3] * k).toFixed(2);
+  let body = '';
+  for (const x of out) {
+    const s = serialize(x.path, m, 2, 0.05);
+    if (s.d) body += `<path fill="${x.hex}"${x.path.getFillType() === PK.FillType.EVENODD ? ' fill-rule="evenodd"' : ''} d="${s.d}"/>`;
+    x.path.delete();
+  }
+  return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`, w, h };
+}
+VS.mergeSVG = mergeSVG;
+
 /** Static checks against Adobe Stock vector rules on the final SVG text. */
 function audit(svg, rep) {
   const has = re => re.test(svg);

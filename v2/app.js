@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /* ---------------- worker RPC ---------------- */
-const worker = new Worker('worker.js?v=5a');
+const worker = new Worker('worker.js?v=6a');
 let rid = 0;
 const pending = new Map();
 worker.onmessage = ev => {
@@ -46,7 +46,7 @@ const state = { items: [], results: [], selected: new Set(), picked: new Set(), 
 // look of the sheet: saved in styles and changed by the layout suggestions
 const STYLE_KEYS = ['hdOn', 'hdTitle', 'hdSub', 'hdSize', 'hdAlign', 'hdColor', 'hdSubColor', 'hdBand', 'hdBandColor', 'hdDeco', 'shape', 'radius', 'frOn', 'frW', 'frColor', 'shOn', 'shX', 'shY', 'shColor', 'cdOn', 'cdColor', 'cdPad', 'cdRadius', 'bgKind', 'bgC1', 'bgC2', 'bgDir', 'bgScale', 'stOn', 'stW', 'stColor', 'fxDraw', 'fxDrawBase', 'fxPow', 'fxOutline', 'fxOutW', 'fxOutAuto', 'fxOutColor', 'fxGlow', 'fxGlowSize', 'fxGlowAuto', 'fxGlowColor', 'fxWear', 'fxWearPow', 'fxLayers', 'fxSeed'];
 const LOOK_KEYS = ['cols', 'ratio', 'rw', 'rh', 'fitMode', 'align', 'wpType', 'wpPow', 'wpRev', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'centerLast'].concat(STYLE_KEYS);
-const SETTINGS = ['cols', 'ratio', 'rw', 'rh', 'fitMode', 'align', 'wpType', 'wpPow', 'wpRev', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix', 'styleSel', 'sgStyle', 'sgCaptions', 'sgVary', 'sgSkipRed', 'sgCat', 'sgExt', 'sgWords', 'sgShutter'].concat(STYLE_KEYS);
+const SETTINGS = ['cols', 'ratio', 'rw', 'rh', 'fitMode', 'align', 'wpType', 'wpPow', 'wpRev', 'cellW', 'gap', 'margin', 'captions', 'capSize', 'capColor', 'fit', 'centerLast', 'texSel', 'texSide', 'texThr', 'texSize', 'texRot', 'cutCaptions', 'gradients', 'dec', 'minArea', 'fileName', 'stripPrefix', 'styleSel', 'sgStyle', 'sgCaptions', 'sgVary', 'sgSkipRed', 'sgCat', 'sgExt', 'sgWords', 'sgShutter', 'mgKind', 'mgDrop'].concat(STYLE_KEYS);
 const val = id => { const e = $(id); return e.type === 'checkbox' ? e.checked : e.value; };
 function saveSettings() { const o = {}; SETTINGS.forEach(k => o[k] = val(k)); DB.put('kv', { k: 'settings', v: o }).catch(() => {}); }
 function setVals(o, keys) {
@@ -73,6 +73,9 @@ const DRAW_NAME = { none: 'без эффекта', pencil: 'карандаш', c
 $('fxWear').innerHTML = WEAR_LIST.map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('');
 $('pkWear').innerHTML = '<option value="">как у всех</option>' + WEAR_LIST.map(([id, name]) => `<option value="${id}">${id === 'none' ? 'без потёртостей' : esc(name.toLowerCase())}</option>`).join('');
 const SHAPE_NAME = Object.fromEntries(VS.SHAPES.map(s => [s[0], s[1]])), EFFECT_NAME = Object.fromEntries(VS.EFFECTS.map(s => [s[0], s[1]]));
+const MERGE_NAME = Object.fromEntries(VS.MERGES.map(s => [s[0], s[1]]));
+const MERGE_GROUP = { cut: 'Разрезы', shape: 'Формы дружбы', alt: 'Чередование', over: 'Перекрытие', blend: 'Переход' };
+$('mgKind').innerHTML = Object.entries(MERGE_GROUP).map(([g, gn]) => `<optgroup label="${gn}">` + VS.MERGES.filter(m => m[2] === g).map(([id, name]) => `<option value="${id}">${esc(name)}</option>`).join('') + '</optgroup>').join('');
 
 function loadSettings(o) {
   if (!o) return;
@@ -96,7 +99,14 @@ function toast(t, ms = 3500) { const e = $('toast'); e.textContent = t; e.hidden
 
 /* ---------------- licences & warnings ---------------- */
 const ORG = /\b(emblem|coat[_ ]of[_ ]arms|logo|seal|insignia|badge|asean|united[_ ]nations|\bUN\b|european[_ ]union|nato|olympic|red[_ ]cross|red[_ ]crescent|interpol|unesco|unicef|who)\b/i;
+const LIC_RANK = { green: 0, grey: 1, yellow: 2, red: 3 };
 function licence(meta, name) {
+  if (meta && meta.source === 'merge' && Array.isArray(meta.parts)) {
+    // a merged work is as safe as its least safe part
+    const parts = meta.parts.map(p => Object.assign({ caption: p.caption }, licence(p.meta, p.name)));
+    const worst = parts.reduce((a, p) => LIC_RANK[p.lic] > LIC_RANK[a] ? p.lic : a, 'green');
+    return { lic: worst, note: 'Слияние: ' + parts.map(p => p.caption + ' (' + p.note + ')').join('; ') };
+  }
   if (!meta || !meta.source) return { lic: 'grey', note: 'Свой файл: лицензию проверь сам' };
   const L = (meta.license || '').toLowerCase(), R = (meta.restrictions || '').toLowerCase();
   const RU = { insignia: 'государственный символ', trademarked: 'товарный знак', personality: 'права на образ человека', ngo: 'символ организации', 'coat of arms': 'герб', communist: 'коммунистический символ (в некоторых странах запрещён)', nazi: 'нацистский символ', terrorism: 'символ террористической организации', 'ddr-flag': 'символ ГДР' };
@@ -352,6 +362,7 @@ function renderSet() {
       if (s.mask) b.push('<span class="badge" title="Маски заменены обрезкой по их форме">маска</span>');
       if (p.diff != null && p.diff > 0.03) b.push(`<span class="badge bad" title="После обработки работа отличается от оригинала примерно на ${Math.round(p.diff * 100)}% площади. Сравни с оригиналом перед отправкой.">отличается</span>`);
     }
+    if (it.meta && it.meta.source === 'merge') b.push(`<span class="badge merge" title="${esc('Слияние: ' + (MERGE_NAME[it.meta.kind] || '') + '. Из работ: ' + (it.meta.parts || []).map(p => p.caption).join(', '))}">${esc((MERGE_NAME[it.meta.kind] || 'слияние').toLowerCase())}</span>`);
     if (it.iso) b.push('<span class="badge" title="Знак ISO 7010: Zoonar такие отклонял, проверь правила стока">ISO</span>');
     if (it.dup) b.push(`<span class="badge bad" title="Тот же файл, что «${esc(it.dup)}»">дубль</span>`);
     else if (it.similar) b.push(`<span class="badge" title="Очень похож на «${esc(it.similar)}». Стоки отклоняют слишком похожие работы.">похож</span>`);
@@ -371,6 +382,10 @@ function renderPicks() {
   $('pickCount').textContent = n ? 'выбрано: ' + n : 'отметь работы, чтобы дать им свою форму';
   $('pickBar').hidden = !n;
   if (!n) return;
+  const canMerge = n >= 2 && n <= 4;
+  $('mgCtl').hidden = !canMerge;
+  $('mgHint').textContent = canMerge ? 'Порядок как при отметке: ' + state.items.filter(i => state.picked.has(i.id)).sort((a, b) => [...state.picked].indexOf(a.id) - [...state.picked].indexOf(b.id)).map(i => i.caption).join(' → ') + '. Первая встанет слева или сверху.'
+    : n > 4 ? 'Для слияния отметь не больше 4 работ.' : 'Для слияния отметь от 2 до 4 работ.';
   const sel = state.items.filter(i => state.picked.has(i.id));
   const same = f => { const v = sel.map(f); return v.every(x => x === v[0]) ? v[0] : null; };
   $('pkShape').value = same(i => (i.ov && i.ov.shape) || '') ?? '';
@@ -423,6 +438,52 @@ $('pkDetect').onclick = async () => {
     toast(n ? `Форма найдена у ${n} из ${ids.length}: круг, треугольник или квадрат` : 'Особой формы не нашлось: работы остаются как есть');
   } catch (e) { toast('Не получилось: ' + e.message); }
 };
+
+/* ---------------- merging 2–4 works into a new one ---------------- */
+const joinCaps = list => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' & ' + list[list.length - 1];
+function mergeMeta(parts, kind) {
+  const all = f => parts.map(p => (p.meta && p.meta[f]) || '').filter(Boolean);
+  return { source: 'merge', kind, parts: parts.map(p => ({ name: p.name, caption: p.caption, meta: p.meta || null })),
+    page: all('page').join(' | '), url: all('url').join(' | '), author: all('author').join('; '), license: [...new Set(all('license'))].join('; '),
+    licenseUrl: [...new Set(all('licenseUrl'))].join(' | '), restrictions: [...new Set(all('restrictions'))].join('; '), categories: all('categories').join('|') };
+}
+let merging = false;
+async function mergePicked(kinds) {
+  if (merging) return;
+  const order = [...state.picked];
+  const sel = state.items.filter(i => state.picked.has(i.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  if (sel.length < 2 || sel.length > 4) return toast('Отметь от 2 до 4 работ');
+  const grad = $('gradients').checked;
+  if (sel.some(i => !i.prep || i.prep.status !== 'ok' || i.prep.grad !== grad)) { queuePrepare(); return toast('Выбранные работы ещё обрабатываются'); }
+  merging = true;
+  $('mgOne').disabled = $('mgAll').disabled = true; $('mgBar').hidden = false; $('mgProgress').style.width = '0';
+  try {
+    const r = await call({ type: 'merge', ids: sel.map(i => i.id), kinds, gradients: grad }, p => { $('mgProgress').style.width = (p * 100).toFixed(0) + '%'; });
+    const parts = sel.map(i => ({ name: i.name, caption: i.caption, meta: i.meta }));
+    const out = [], bad = [];
+    for (const x of r.results) {
+      if (x.error) { bad.push(MERGE_NAME[x.kind] + ': ' + x.error); continue; }
+      const sha1 = await hashText(x.svg), meta = mergeMeta(parts, x.kind);
+      const name = 'Merge of ' + sel.map(i => i.name).join(' and ') + ' (' + x.kind + ')';
+      out.push(Object.assign({ id: 'merge_' + sha1, name, caption: joinCaps(sel.map(i => i.caption)), svg: x.svg, meta, sha1,
+        iso: sel.some(i => i.iso), order: Date.now() + out.length, hash: await dhash(x.svg) }, licence(meta, name)));
+    }
+    const n = await addItems(out);
+    if ($('mgDrop').checked && n) {
+      const ids = new Set(sel.map(i => i.id));
+      for (const it of sel) { DB.del('items', it.id).catch(() => {}); if (it._url) URL.revokeObjectURL(it._url); }
+      state.items = state.items.filter(i => !ids.has(i.id));
+      call({ type: 'forget', ids: [...ids] }).catch(() => {});
+      ids.forEach(id => state.picked.delete(id));
+      renderSet(); renderResults();
+    }
+    toast((n ? `Новых работ из слияния: ${n}. Они в конце набора.` : 'Такие слияния уже есть в наборе') + (bad.length ? ' Не получилось: ' + bad.join('; ') : ''), 5000);
+  } catch (e) { toast('Не слилось: ' + e.message, 6000); }
+  finally { merging = false; $('mgOne').disabled = $('mgAll').disabled = false; $('mgBar').hidden = true; }
+}
+$('mgOne').onclick = () => mergePicked([$('mgKind').value]);
+$('mgAll').onclick = () => mergePicked(VS.MERGES.map(m => m[0]));
+$('mgKind').onchange = $('mgDrop').onchange = saveSettings;
 
 /* ---------------- saved processing and set archive ---------------- */
 /** Hands the kept processing results back to the worker, so nothing is processed twice. */
@@ -832,6 +893,7 @@ async function singles() {
       total += f.bytes;
       jobs.push([stem + '.svg', f.W, f.H, true]);
       const meta = VSMeta.metadata({ caption: subj, colors: f.colors, categories: it.meta && it.meta.categories, texture: !!o.texture,
+        merge: it.meta && it.meta.source === 'merge' ? { kind: it.meta.kind, parts: (it.meta.parts || []).map(p => VSMeta.subject(p.caption, p.name)) } : null,
         shape: (it.ov && it.ov.shape) || st.shape, card: !!(st.card && st.card.on), frame: !!(st.frame && st.frame.on), shadow: !!(st.shadow && st.shadow.on), captioned: o.single.captions,
         sticker: it.ov && it.ov.sticker != null ? it.ov.sticker : !!(st.sticker && st.sticker.on), warp: (it.ov && it.ov.warp) || (o.warp && o.warp.type) || '', fx: Object.assign({}, o.fx, it.ov && it.ov.draw ? { draw: it.ov.draw } : null, it.ov && it.ov.wear ? { wear: it.ov.wear } : null) }, { extra, category });
       rows.push({ file: stem + '.' + ext, eps: stem + '.eps', caption: it.caption, meta, source: it.meta, licCheck: it.note, seed: f.seed, sim: f.sim });

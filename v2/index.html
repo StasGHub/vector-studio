@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vector Studio 2</title>
-<link rel="stylesheet" href="style.css?v=5a">
+<link rel="stylesheet" href="style.css?v=6a">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 5 · эффекты и потёртости</span></div>
+  <div class="brand"><b>Vector Studio 2</b><span class="tag">этап 6 · слияние работ</span></div>
   <nav class="steps">
     <span>1 Импорт</span><span>2 Набор</span><span>3 Сетка</span><span>4 Формат</span><span>5 Деформация</span><span>6 Эффекты</span><span>7 Оформление</span><span>8 Текстура</span><span>9 Проверка</span><span>10 Файлы</span>
   </nav>
@@ -60,6 +60,16 @@
         <label>Рисованный вид <select id="pkDraw"><option value="">как у всех</option><option value="none">без эффекта</option><option value="pencil">карандаш</option><option value="crayon">мелки</option><option value="paint">краски</option></select></label>
         <label>Потёртость <select id="pkWear"></select></label>
         <div class="row small"><button id="pkDetect" title="Найти, какой формы знак на артборде: круг, треугольник, квадрат">Определить форму</button><button id="pkReset">Сбросить своё</button></div>
+        <div class="mergebox">
+          <b>Слияние 2–4 работ</b>
+          <small id="mgHint" class="note">Отметь от 2 до 4 работ. Порядок как при отметке: первая встанет слева или сверху.</small>
+          <div id="mgCtl">
+            <label>Способ <select id="mgKind"></select></label>
+            <label class="chk"><input type="checkbox" id="mgDrop"> Убрать исходные из набора</label>
+            <div class="row small"><button id="mgOne">Слить</button><button id="mgAll" title="Собрать все 15 способов сразу. Лишние убери крестиком.">Все способы</button></div>
+          </div>
+          <div class="progress" id="mgBar" hidden><div id="mgProgress"></div></div>
+        </div>
       </div>
       <ol id="setList" class="set"></ol>
     </div>
@@ -289,10 +299,10 @@
 </main>
 
 <div id="toast" class="toast" hidden></div>
-<script src="core.js?v=5a"></script>
-<script src="meta.js?v=5a"></script>
-<script src="zip.js?v=5a"></script>
-<script src="eps.js?v=5a"></script>
-<script src="app.js?v=5a"></script>
+<script src="core.js?v=6a"></script>
+<script src="meta.js?v=6a"></script>
+<script src="zip.js?v=6a"></script>
+<script src="eps.js?v=6a"></script>
+<script src="app.js?v=6a"></script>
 </body>
 </html>
