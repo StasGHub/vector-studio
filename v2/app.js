@@ -622,6 +622,7 @@ async function build() {
   $('build').disabled = true; $('progress').style.width = '0';
   $('buildInfo').textContent = 'Собираю…';
   try {
+    const t0 = Date.now();
     const r = await call({ type: 'build', entries: ready.map(i => ({ id: i.id, caption: i.caption, name: i.name, ov: ovOf(i) })), options: options() }, p => { $('progress').style.width = (p * 100).toFixed(0) + '%'; });
     keepSmart(r.smart);
     state.svg = r.svg; state.report = r.report;
@@ -629,7 +630,7 @@ async function build() {
     state.previewUrl = URL.createObjectURL(new Blob([r.svg], { type: 'image/svg+xml' }));
     $('preview').src = state.previewUrl; $('preview').hidden = false; $('previewEmpty').hidden = true;
     const rep = r.report;
-    $('buildInfo').textContent = `${rep.W}×${rep.H} px · ${(rep.bytes / 1048576).toFixed(2)} МБ · ${(rep.ms / 1000).toFixed(1)} с`;
+    $('buildInfo').textContent = `${rep.W}×${rep.H} px · ${(rep.bytes / 1048576).toFixed(2)} МБ · ${((Date.now() - t0) / 1000).toFixed(1)} с`;
     renderAudit(r.audit, rep);
     $('download').disabled = false;
   } catch (e) { $('buildInfo').textContent = ''; toast('Не собралось: ' + e.message, 6000); }
