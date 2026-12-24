@@ -442,7 +442,7 @@ $('setSave').onclick = async () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(gz); a.download = ($('fileName').value.trim() || 'vector-set').replace(/[^\w.-]+/g, '-') + '.vsset';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
-    toast(`Архив набора сохранён: ${state.items.length} работ, ${(gz.size / 1048576).toFixed(1)} МБ`);
+    toast(`Архив набора сохранён (работ: ${state.items.length}), ${(gz.size / 1048576).toFixed(1)} МБ`);
   } catch (e) { toast('Не сохранилось: ' + e.message, 6000); }
 };
 $('setOpen').onchange = async e => {
@@ -471,7 +471,7 @@ $('setOpen').onchange = async e => {
     await restorePrepared();
     renderSet(); renderResults();
     queuePrepare();
-    toast(`Архив открыт: ${state.items.length} работ`);
+    toast(`Архив открыт, работ в наборе: ${state.items.length}`);
   } catch (err) { toast('Не открылся: ' + err.message, 6000); }
 };
 
