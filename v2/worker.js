@@ -1,5 +1,5 @@
 /* Vector Studio v2 — background worker: all geometry happens here, the page stays responsive. */
-importScripts('vendor/pathkit.js', 'vendor/opentype.min.js', 'core.js');
+importScripts('vendor/pathkit.js', 'vendor/opentype.min.js', 'core.js?v=5a');
 
 let ready = null;
 const cache = new Map();   // key -> prepared item

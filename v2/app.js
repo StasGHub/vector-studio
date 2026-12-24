@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 /* ---------------- worker RPC ---------------- */
-const worker = new Worker('worker.js');
+const worker = new Worker('worker.js?v=5a');
 let rid = 0;
 const pending = new Map();
 worker.onmessage = ev => {
