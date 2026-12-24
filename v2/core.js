@@ -808,18 +808,17 @@ function serialize(path, m, dec, minArea) {
   }
   let d = '', segCount = 0, dropped = 0, kept = 0;
   let pen = [0, 0], first = true, lastCmd = '';
+  let tail = ''; // last character written (reading d's end would flatten the growing string every time)
   const out = (cmd, nums) => {
     let s = '';
     if (cmd !== lastCmd || cmd === 'm') { s += cmd; lastCmd = cmd === 'm' ? 'l' : cmd; if (cmd === 'm') lastCmd = 'm!'; }
     for (const nv of nums) {
       const t = fmt(nv, dec);
-      if (s.length || d.length) {
-        const prev = s.length ? s[s.length - 1] : d[d.length - 1];
-        if (t[0] !== '-' && /[\d.]/.test(prev)) s += ' ';
-      }
+      const prev = s.length ? s[s.length - 1] : tail;
+      if (prev && t[0] !== '-' && /[\d.]/.test(prev)) s += ' ';
       s += t;
     }
-    d += s;
+    if (s.length) { d += s; tail = s[s.length - 1]; }
   };
   for (const ct of contours) {
     // area (shoelace over all points) + collapse check
@@ -831,7 +830,7 @@ function serialize(path, m, dec, minArea) {
     if (pts.length < 3 || area < minArea) { dropped++; continue; }
     kept++;
     // move
-    if (first) { d += 'M' + fmt(ct.start[0], dec) + (ct.start[1] < 0 ? '' : ' ') + fmt(ct.start[1], dec); lastCmd = 'M!'; first = false; }
+    if (first) { const y0 = fmt(ct.start[1], dec); d += 'M' + fmt(ct.start[0], dec) + (ct.start[1] < 0 ? '' : ' ') + y0; tail = y0[y0.length - 1]; lastCmd = 'M!'; first = false; }
     else out('m', [ct.start[0] - pen[0], ct.start[1] - pen[1]]);
     pen = ct.start.slice();
     const start = ct.start;
@@ -854,7 +853,7 @@ function serialize(path, m, dec, minArea) {
       segCount++;
       pen = end;
     }
-    d += 'z'; lastCmd = 'z';
+    d += 'z'; tail = 'z'; lastCmd = 'z';
     pen = start.slice();
   }
   return { d, segs: segCount, contours: kept, dropped };
@@ -1831,6 +1830,364 @@ function header(L, o, count, dec, entries) {
  * o: layout params + {dec, minArea, bg, capColor, texture:{tile, scale, ox, oy}, cutCaptions, style}
  * Returns {svg, report}
  */
+/* ---------------- stage 5: drawn looks, glow and wear (flat fills only) ---------------- */
+/** The path widened by e on every side. */
+function grow(p, e) {
+  const s = p.copy(); s.stroke({ width: 2 * e, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND }); s.setFillType(PK.FillType.WINDING);
+  const r = opNew(s, p, PK.PathOp.UNION); s.delete();
+  return r || p.copy();
+}
+/** Closed polygons (flat x,y lists) as one path. */
+function polysPath(polys, rule) {
+  const p = PK.NewPath();
+  for (const pts of polys) {
+    if (!pts || pts.length < 6) continue;
+    p.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) p.lineTo(pts[i], pts[i + 1]);
+    p.close();
+  }
+  p.setFillType(rule ?? PK.FillType.WINDING);
+  return p;
+}
+/** Smooth value noise, periodic on [0,1). */
+function noiseLoop(rnd, knots) {
+  const v = Array.from({ length: knots }, () => rnd() * 2 - 1);
+  return t => { const x = (t - Math.floor(t)) * knots, i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return v[i % knots] * (1 - u) + v[(i + 1) % knots] * u; };
+}
+/** Points spaced evenly along a closed polyline. */
+function resampleLoop(c, L, m) {
+  const n = c.length / 2, out = new Array(2 * m);
+  let seg = 0, segStart = 0, segLen = Math.hypot(c[2 % c.length] - c[0], c[3 % c.length] - c[1]);
+  for (let k = 0; k < m; k++) {
+    const d = k * L / m;
+    while (segStart + segLen < d && seg < n - 1) { segStart += segLen; seg++; const j = (seg + 1) % n; segLen = Math.hypot(c[2 * j] - c[2 * seg], c[2 * j + 1] - c[2 * seg + 1]); }
+    const j = (seg + 1) % n, f = segLen ? (d - segStart) / segLen : 0;
+    out[2 * k] = c[2 * seg] + (c[2 * j] - c[2 * seg]) * f; out[2 * k + 1] = c[2 * seg + 1] + (c[2 * j + 1] - c[2 * seg + 1]) * f;
+  }
+  return out;
+}
+const perimeter = c => { let L = 0; const n = c.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; L += Math.hypot(c[2 * j] - c[2 * i], c[2 * j + 1] - c[2 * i + 1]); } return L; };
+/** Hand-drawn edge: every contour moved along its normal by smooth noise (amp px, bumps about wave px apart). */
+function rough(p, amp, wave, rnd, minD) {
+  if (!(amp > 0)) return p.copy();
+  const out = [], sp = Math.max(1.5, Math.min(wave / 4, 5));
+  // original commands per contour: contours left alone keep their curves
+  const cmds = p.toCmds(), orig = [];
+  for (const cm of cmds) { if (cm[0] === 0) orig.push([]); if (orig.length) orig[orig.length - 1].push(cm); }
+  const keep = [];
+  let ci = -1;
+  for (const c of contoursOf(p, 8)) {
+    ci++;
+    let n = c.length / 2;
+    if (n > 1 && c[0] === c[2 * n - 2] && c[1] === c[2 * n - 1]) n--; // closing point
+    if (n < 3) { if (orig[ci]) keep.push(orig[ci]); continue; }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < n; i++) { const x = c[2 * i], y = c[2 * i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const diag = Math.hypot(x1 - x0, y1 - y0);
+    if (diag < Math.max(wave * 0.8, minD || 0) || n > 600) { keep.push(orig[ci]); continue; } // small or intricate details keep their shape
+    { let P = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; P += Math.hypot(c[2 * j] - c[2 * i], c[2 * j + 1] - c[2 * i + 1]); } if (n > 0.3 * P / sp + 40) { keep.push(orig[ci]); continue; } }
+    // keep every vertex (fine detail stays), add points only along long edges
+    const pts = [], at = [];
+    let L = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, ax = c[2 * i], ay = c[2 * i + 1], bx = c[2 * j], by = c[2 * j + 1];
+      const d = Math.hypot(bx - ax, by - ay), m = Math.max(1, Math.ceil(d / sp));
+      for (let k = 0; k < m; k++) { pts.push(ax + (bx - ax) * k / m, ay + (by - ay) * k / m); at.push(L + d * k / m); }
+      L += d;
+    }
+    const m = at.length, a = Math.min(amp, diag / 25);
+    const n1 = noiseLoop(rnd, Math.max(3, Math.round(L / wave))), n2 = noiseLoop(rnd, Math.max(5, Math.round(L / (wave * 0.3))));
+    const q = new Array(2 * m);
+    for (let k = 0; k < m; k++) {
+      const k0 = (k - 1 + m) % m, k1 = (k + 1) % m;
+      let tx = pts[2 * k1] - pts[2 * k0], ty = pts[2 * k1 + 1] - pts[2 * k0 + 1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      const u = at[k] / L, d = a * (n1(u) * 0.75 + n2(u) * 0.25);
+      q[2 * k] = pts[2 * k] - ty * d; q[2 * k + 1] = pts[2 * k + 1] + tx * d;
+    }
+    out.push(q);
+  }
+  const r = polysPath(out, p.getFillType());
+  if (keep.length) { const k = PK.FromCmds(keep.flat()); if (k) { r.addPath(k); k.delete(); } }
+  if (out.length) { try { r.simplify(); } catch (e) {} }
+  return r;
+}
+VS.rough = rough;
+/** A tapered band along a polyline (pts flat), width w at the middle. */
+function band(pts, w, taper) {
+  const n = pts.length / 2; if (n < 2) return null;
+  const L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
+    let tx = pts[2 * b] - pts[2 * a], ty = pts[2 * b + 1] - pts[2 * a + 1]; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const f = taper === false ? 1 : Math.min(1, 0.15 + 3 * Math.min(i, n - 1 - i) / (n - 1));
+    const hw = (Array.isArray(w) ? w[i] : w) * f / 2;
+    L.push(pts[2 * i] - ty * hw, pts[2 * i + 1] + tx * hw); R.unshift(pts[2 * i] + ty * hw, pts[2 * i + 1] - tx * hw);
+  }
+  for (let i = 0; i < R.length; i += 2) L.push(R[i], R[i + 1]);
+  return L;
+}
+/** A wobbly line from (x,y) heading ang: steps of len px, turning up to turn rad each. */
+function walk(rnd, x, y, ang, steps, len, turn) {
+  const pts = [x, y];
+  for (let i = 0; i < steps; i++) { ang += (rnd() - 0.5) * 2 * turn; x += Math.cos(ang) * len; y += Math.sin(ang) * len; pts.push(x, y); }
+  return pts;
+}
+/** An irregular blob: r with ragged radius, k corners. */
+function blob(rnd, x, y, r, k, rag) {
+  const pts = [], a0 = rnd() * Math.PI * 2;
+  for (let i = 0; i < k; i++) { const a = a0 + i / k * Math.PI * 2 + (rnd() - 0.5) * 0.5 / k * 6; const rr = r * (1 - rag + rag * 2 * rnd()); pts.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+  return pts;
+}
+/** Points along the edges of a path, every step px, with outward-ish normals. */
+function edgePoints(p, step, minLen) {
+  const out = [];
+  for (const c of contoursOf(p, 6)) {
+    if (c.length < 6) continue;
+    const L = perimeter(c); if (L < minLen) continue;
+    const m = Math.max(4, Math.round(L / step)), pts = resampleLoop(c, L, m);
+    for (let k = 0; k < m; k++) {
+      const k0 = (k - 1 + m) % m, k1 = (k + 1) % m;
+      let tx = pts[2 * k1] - pts[2 * k0], ty = pts[2 * k1 + 1] - pts[2 * k0 + 1]; const tl = Math.hypot(tx, ty) || 1;
+      out.push([pts[2 * k], pts[2 * k + 1], ty / tl, -tx / tl, k / m]);
+    }
+  }
+  return out;
+}
+/** Closed polygons pushed out by d along their vertex normals (no path operations; fine for bands and blobs). */
+function inflate(pts, d) {
+  const n = pts.length / 2; if (n < 3) return pts;
+  let A = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; A += pts[2 * i] * pts[2 * j + 1] - pts[2 * j] * pts[2 * i + 1]; }
+  const sg = A > 0 ? 1 : -1, out = new Array(2 * n);
+  for (let i = 0; i < n; i++) {
+    const h = (i - 1 + n) % n, j = (i + 1) % n;
+    let ax = pts[2 * i] - pts[2 * h], ay = pts[2 * i + 1] - pts[2 * h + 1], bx = pts[2 * j] - pts[2 * i], by = pts[2 * j + 1] - pts[2 * i + 1];
+    const la = Math.hypot(ax, ay) || 1, lb = Math.hypot(bx, by) || 1; ax /= la; ay /= la; bx /= lb; by /= lb;
+    let nx = (ay + by) * sg, ny = -(ax + bx) * sg; const ln = Math.hypot(nx, ny);
+    if (ln < 1e-6) { nx = ay * sg; ny = -ax * sg; } else { nx /= ln; ny /= ln; }
+    const cosh = Math.max(0.35, nx * ay * sg - ny * ax * sg);
+    out[2 * i] = pts[2 * i] + nx * d / cosh; out[2 * i + 1] = pts[2 * i + 1] + ny * d / cosh;
+  }
+  return out;
+}
+const WEAR = ['cracks', 'scratches', 'edges', 'dust', 'chips', 'peel', 'grunge'];
+/**
+ * Realistic wear as a cut mask over box b around the shape `on` (its edges matter for worn edges, chips, peel).
+ * k: scale against a 600 px cell; s: strength 1–3.
+ */
+function wearMask(kind, s, b, on, k, rnd, wideBy) {
+  s = Math.max(1, Math.min(3, Math.round(s || 2)));
+  const polys = [];
+  const W = b[2] - b[0], H = b[3] - b[1], rx = () => b[0] + rnd() * W, ry = () => b[1] + rnd() * H;
+  const area = W * H / (600 * 400 * k * k);
+  const edges = () => on ? edgePoints(on, 5 * k, 40 * k) : [];
+  const pick = (E) => E[Math.floor(rnd() * E.length)];
+  const cracks = (n) => {
+    const E = edges();
+    const one = (x, y, ang, len, w0, depth) => {
+      const steps = Math.max(3, Math.round(len / (9 * k)));
+      const pts = walk(rnd, x, y, ang, steps, len / steps, 0.45);
+      const ws = []; for (let i = 0; i <= steps; i++) ws.push(Math.max(0.35 * k, w0 * (1 - i / (steps + 1)) * (0.7 + rnd() * 0.6)));
+      polys.push(band(pts, ws, false));
+      if (depth < 2) for (let i = 2; i < steps; i++) if (rnd() < 0.22) {
+        const a2 = Math.atan2(pts[2 * i + 1] - pts[2 * i - 1], pts[2 * i] - pts[2 * i - 2]) + (rnd() < 0.5 ? -1 : 1) * (0.4 + rnd() * 0.6);
+        one(pts[2 * i], pts[2 * i + 1], a2, len * (0.25 + rnd() * 0.35), ws[i] * 0.8, depth + 1);
+      }
+    };
+    for (let i = 0; i < n; i++) {
+      let x, y, ang;
+      if (E.length && rnd() < 0.75) { const e = pick(E); x = e[0]; y = e[1]; ang = Math.atan2(-e[3], -e[2]) + (rnd() - 0.5) * 1.2; }
+      else { x = rx(); y = ry(); ang = rnd() * Math.PI * 2; }
+      one(x, y, ang, (110 + rnd() * 230) * k, (2.6 + rnd() * 2.4) * k, 0);
+    }
+  };
+  const scratches = (n) => {
+    const main = rnd() * Math.PI;
+    for (let i = 0; i < n; i++) {
+      const ang = rnd() < 0.7 ? main + (rnd() - 0.5) * 0.5 : rnd() * Math.PI, len = (60 + rnd() * 420) * k;
+      const steps = Math.max(3, Math.round(len / (25 * k)));
+      const x = rx() - Math.cos(ang) * len / 2, y = ry() - Math.sin(ang) * len / 2;
+      polys.push(band(walk(rnd, x, y, ang, steps, len / steps, 0.05), (0.5 + rnd() * 1.3) * k));
+      if (rnd() < 0.3) { // a parallel twin, as left by one stroke of grit
+        const o = (2 + rnd() * 4) * k;
+        polys.push(band(walk(rnd, x - Math.sin(ang) * o, y + Math.cos(ang) * o, ang, steps, len / steps * 0.7, 0.05), (0.4 + rnd() * 0.6) * k));
+      }
+    }
+  };
+  const specks = (n, r0, r1, where) => {
+    for (let i = 0; i < n; i++) {
+      let x, y; if (where && where.length && rnd() < 0.8) { const e = pick(where); const d = rnd() * 14 * k; x = e[0] - e[2] * d; y = e[1] - e[3] * d; } else { x = rx(); y = ry(); }
+      polys.push(blob(rnd, x, y, (r0 + rnd() * (r1 - r0)) * k, 5 + Math.floor(rnd() * 3), 0.45));
+    }
+  };
+  const wornEdges = (lvl) => {
+    const E = edges(); if (!E.length) return;
+    const nz = noiseLoop(rnd, 23), nz2 = noiseLoop(rnd, 61), th = [0.45, 0.3, 0.15][lvl - 1];
+    for (let i = 0; i < E.length; i++) {
+      const e = E[i], v = nz(e[4]) * 0.65 + nz2(e[4]) * 0.35;
+      if (v > th) { const r = (2 + (v - th) * 30) * k; polys.push(blob(rnd, e[0] + e[2] * r * 0.3, e[1] + e[3] * r * 0.3, r, 7, 0.5)); }
+    }
+    specks(Math.round([40, 90, 160][lvl - 1] * area), 0.5, 2, E);
+  };
+  const chips = (n) => {
+    const E = edges();
+    for (let i = 0; i < n; i++) {
+      let x, y; if (E.length && rnd() < 0.7) { const e = pick(E); x = e[0] - e[2] * rnd() * 4 * k; y = e[1] - e[3] * rnd() * 4 * k; } else { x = rx(); y = ry(); }
+      const r = (4 + rnd() * 15) * k; polys.push(blob(rnd, x, y, r, 4 + Math.floor(rnd() * 3), 0.35));
+      if (rnd() < 0.5) polys.push(blob(rnd, x + (rnd() - .5) * r * 3, y + (rnd() - .5) * r * 3, r * 0.3, 4, 0.3));
+    }
+  };
+  const peel = (n) => {
+    const E = edges();
+    for (let i = 0; i < n; i++) {
+      let x, y; if (E.length && rnd() < 0.6) { const e = pick(E); x = e[0] - e[2] * 15 * k; y = e[1] - e[3] * 15 * k; } else { x = rx(); y = ry(); }
+      const r = (18 + rnd() * 50) * k, m = 26, nz = noiseLoop(rnd, 7), nz2 = noiseLoop(rnd, 19), pts = [];
+      for (let j = 0; j < m; j++) { const a = j / m * Math.PI * 2, rr = r * (0.7 + 0.25 * nz(j / m) + 0.12 * nz2(j / m) + (rnd() < 0.15 ? -0.2 * rnd() : 0)); pts.push(x + Math.cos(a) * rr, y + Math.sin(a) * rr * (0.6 + 0.4 * Math.abs(Math.sin(a + i)))); }
+      polys.push(pts);
+      for (let j = 0, f = 3 + Math.floor(rnd() * 6); j < f; j++) { const a = rnd() * Math.PI * 2, d = r * (1.05 + rnd() * 0.6); polys.push(blob(rnd, x + Math.cos(a) * d, y + Math.sin(a) * d, (1.5 + rnd() * 6) * k, 5, 0.4)); }
+    }
+  };
+  const n = (a, b, c) => Math.max(1, Math.round([a, b, c][s - 1] * Math.max(0.3, area)));
+  if (kind === 'cracks') cracks(n(4, 8, 14));
+  else if (kind === 'scratches') scratches(n(10, 20, 36));
+  else if (kind === 'edges') wornEdges(s);
+  else if (kind === 'dust') { specks(n(160, 360, 700), 0.5, 2.2); for (let i = 0, h = n(2, 5, 9); i < h; i++) { const len = (10 + rnd() * 30) * k; polys.push(band(walk(rnd, rx(), ry(), rnd() * 6.3, 6, len / 6, 0.5), 0.6 * k)); } }
+  else if (kind === 'chips') chips(n(12, 26, 46));
+  else if (kind === 'peel') peel(n(3, 6, 10));
+  else if (kind === 'grunge') { wornEdges(s); scratches(n(6, 12, 20)); specks(n(80, 180, 340), 0.5, 1.8); if (s > 1) chips(n(0, 5, 10)); }
+  const m = polysPath(polys);
+  try { m.simplify(); } catch (e) {}
+  if (!(wideBy > 0)) return m;
+  // the same marks a little wider, for colours that lie under other colours
+  const w = polysPath(polys.filter(Boolean).map(p => inflate(p, wideBy)));
+  try { w.simplify(); } catch (e) {}
+  return [m, w];
+}
+VS.wearMask = wearMask; VS.WEAR = WEAR;
+/** Paper grain for crayon: short slanted dashes in a 400×400 tile (cached by seed and density). */
+const toothCache = new Map();
+function toothTile(seed, dens) {
+  const key = seed + '|' + dens;
+  if (toothCache.has(key)) return toothCache.get(key);
+  const rnd = mulberry32(seed), T = 400, polys = [];
+  const n = Math.round(380 * dens);
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * T, y = rnd() * T, len = 3 + rnd() * 9, w = 0.8 + rnd() * 1.8, a = -0.75 + (rnd() - 0.5) * 0.6;
+    const c = Math.cos(a) * len / 2, s = Math.sin(a) * len / 2, nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
+    polys.push([x - c, y - s, x - c * 0.3 + nx, y - s * 0.3 + ny, x + c * 0.4 + nx * 0.8, y + s * 0.4 + ny * 0.8, x + c, y + s, x + c * 0.3 - nx, y + s * 0.3 - ny, x - c * 0.4 - nx * 0.8, y - s * 0.4 - ny * 0.8]);
+  }
+  const m = polysPath(polys); try { m.simplify(); } catch (e) {}
+  const t = clipTile(m, T, T);
+  if (toothCache.size > 8) { const [k0, v0] = toothCache.entries().next().value; v0.mask.delete(); toothCache.delete(k0); }
+  toothCache.set(key, t);
+  return t;
+}
+/** Hatching over box b: broken, slightly wavy strokes at angle ang, gap px apart. */
+function hatch(b, ang, gap, w, rnd) {
+  const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, R = Math.hypot(b[2] - b[0], b[3] - b[1]) / 2 + gap;
+  const ca = Math.cos(ang), sa = Math.sin(ang), polys = [];
+  for (let s = -R; s <= R; s += gap * (0.8 + rnd() * 0.4)) {
+    let t = -R - rnd() * R * 0.3;
+    while (t < R) {
+      const t1 = Math.min(R + gap, t + R * (0.35 + rnd() * 1.1)), seg = Math.max(2, Math.round((t1 - t) / 28));
+      const off = s + (rnd() - 0.5) * gap * 0.3, pts = [];
+      for (let k = 0; k <= seg; k++) { const tt = t + (t1 - t) * k / seg, o = off + (rnd() - 0.5) * gap * 0.15; pts.push(cx + ca * tt - sa * o, cy + sa * tt + ca * o); }
+      polys.push(band(pts, w * (0.6 + rnd() * 0.7)));
+      t = t1 + gap * (0.6 + rnd() * 2.5);
+    }
+  }
+  return polysPath(polys);
+}
+/** Only the contours of a path whose bounds reach minD across (curves kept): fine details are left out. */
+function bigContours(p, minD, maxCmds) {
+  const out = []; let cur = null, bb = null;
+  const flush = () => { if (cur && bb && Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) >= minD && !(cur.length > maxCmds)) out.push(...cur); };
+  for (const c of p.toCmds()) {
+    if (c[0] === 0) { flush(); cur = []; bb = [Infinity, Infinity, -Infinity, -Infinity]; }
+    if (!cur) continue;
+    cur.push(c);
+    const n = c[0] === 3 ? 5 : c.length; // a conic's last number is its weight
+    for (let i = 1; i + 1 < n; i += 2) { const x = c[i], y = c[i + 1]; if (x < bb[0]) bb[0] = x; if (y < bb[1]) bb[1] = y; if (x > bb[2]) bb[2] = x; if (y > bb[3]) bb[3] = y; }
+  }
+  flush();
+  const r = out.length ? PK.FromCmds(out) : PK.NewPath();
+  r.setFillType(p.getFillType());
+  return r;
+}
+/**
+ * Hatching inside a shape without path operations: each line is cut where it crosses the
+ * shape's (flattened) edges, using the shape's fill rule, then broken into slightly wavy dashes.
+ */
+function hatchIn(shape, ang, gap, w, rnd) {
+  const ca = Math.cos(ang), sa = Math.sin(ang), even = shape.getFillType() === PK.FillType.EVENODD;
+  // rotate so hatch lines run along x
+  const cs = contoursOf(shape, 6).map(c => { const r = new Float64Array(c.length); for (let i = 0; i < c.length; i += 2) { r[i] = c[i] * ca + c[i + 1] * sa; r[i + 1] = -c[i] * sa + c[i + 1] * ca; } return r; });
+  let y0 = Infinity, y1 = -Infinity;
+  for (const c of cs) for (let i = 1; i < c.length; i += 2) { if (c[i] < y0) y0 = c[i]; if (c[i] > y1) y1 = c[i]; }
+  const polys = [];
+  const back = (x, y) => [x * ca - y * sa, x * sa + y * ca];
+  for (let y = y0 + gap * rnd(); y < y1; y += gap * (0.8 + rnd() * 0.4)) {
+    const xs = [];
+    for (const c of cs) {
+      const n = c.length / 2;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, ay = c[2 * i + 1], by = c[2 * j + 1];
+        if ((ay <= y) === (by <= y)) continue;
+        const t = (y - ay) / (by - ay);
+        xs.push([c[2 * i] + t * (c[2 * j] - c[2 * i]), by > ay ? 1 : -1]);
+      }
+    }
+    if (xs.length < 2) continue;
+    xs.sort((p, q) => p[0] - q[0]);
+    let wn = 0;
+    for (let i = 0; i < xs.length - 1; i++) {
+      wn += xs[i][1];
+      const inside = even ? (i % 2 === 0) : wn !== 0;
+      if (!inside) continue;
+      const xa = xs[i][0] + w * 0.6, xb = xs[i + 1][0] - w * 0.6;
+      if (xb - xa < gap * 1.2) continue; // slivers between fine details stay plain
+      let x = xa - rnd() * gap * 2;
+      while (x < xb) {
+        const len = gap * (4 + rnd() * 14), e0 = Math.max(xa, x), e1 = Math.min(xb, x + len);
+        if (e1 - e0 > w * 2) {
+          const seg = Math.max(1, Math.round((e1 - e0) / (gap * 2))), pts = [];
+          const o = (rnd() - 0.5) * gap * 0.25;
+          for (let k = 0; k <= seg; k++) pts.push(...back(e0 + (e1 - e0) * k / seg, y + o + (rnd() - 0.5) * gap * 0.12));
+          polys.push(band(pts, w * (0.65 + rnd() * 0.6)));
+        }
+        x += len + gap * (0.4 + rnd() * 2.2);
+      }
+    }
+  }
+  return polysPath(polys);
+}
+/** Long brush streaks over box b (for the paint look), mostly along angle ang. */
+function streaks(b, ang, k, rnd, n) {
+  const W = b[2] - b[0], H = b[3] - b[1], polys = [];
+  for (let i = 0; i < n; i++) {
+    const a = ang + (rnd() - 0.5) * 0.25, len = (40 + rnd() * 220) * k, steps = Math.max(3, Math.round(len / (18 * k)));
+    const x = b[0] + rnd() * W - Math.cos(a) * len / 2, y = b[1] + rnd() * H - Math.sin(a) * len / 2;
+    const pts = walk(rnd, x, y, a, steps, len / steps, 0.06), ws = [];
+    const w0 = (2 + rnd() * 7) * k; for (let j = 0; j <= steps; j++) ws.push(w0 * (0.6 + 0.4 * Math.sin(Math.PI * j / steps)) * (0.8 + rnd() * 0.4));
+    polys.push(band(pts, ws));
+  }
+  const m = polysPath(polys); try { m.simplify(); } catch (e) {}
+  return m;
+}
+const mixC = (a, b, f) => ({ r: a.r * f + b.r * (1 - f), g: a.g * f + b.g * (1 - f), b: a.b * f + b.b * (1 - f), a: 1 });
+const FX_WHITE = { r: 255, g: 255, b: 255 }, FX_BLACK = { r: 0, g: 0, b: 0 }, NEON_DARK = { r: 14, g: 16, b: 26 };
+/** The look of one item: global effects with the item's own choices over them; null when nothing is on. */
+function fxOf(o, ov) {
+  const g = o.fx || {};
+  const draw = ov.draw ? (ov.draw === 'none' ? 'none' : ov.draw) : (g.draw || 'none');
+  const wear = ov.wear ? (ov.wear === 'none' ? 'none' : ov.wear) : (g.wear || 'none');
+  const F = { draw, drawBase: g.drawBase || 'same', wear, pow: +g.pow || 2, wearPow: +g.wearPow || 2, layers: g.layers || 'same', outline: g.outline || 'none', outW: +g.outW || 6,
+    outColor: g.outColor || '', glow: g.glow || 'none', glowColor: g.glowColor || '', glowSize: +g.glowSize || 36, seed: (+g.seed || 1) * 7919 };
+  if (F.draw === 'none' && F.wear === 'none' && F.outline === 'none' && F.glow === 'none') return null;
+  return F;
+}
+VS.fxOf = fxOf;
+const DRAW = { pencil: { amp: 1.1, wave: 16 }, crayon: { amp: 2.0, wave: 9 }, paint: { amp: 3.4, wave: 38 } };
+
 function buildSheet(entries, o, progress) {
   const L = layout(entries.map(e => ({ vb: e.prep.vb, shape: e.ov && e.ov.shape, box: e.ov && e.ov.box, focus: e.prep.focus, mode: e.ov && e.ov.mode })), o);
   const dec = o.dec ?? 1, minArea = o.minArea ?? 0.5;
@@ -1856,6 +2213,11 @@ function buildSheet(entries, o, progress) {
     return `<path fill="${fill}" fill-rule="evenodd" d="${r.d}"/>`;
   };
   const gSticker = st.sticker && st.sticker.on ? st.sticker : null;
+  const bgStyle = st.bg && st.bg.kind ? st.bg : (o.bg && o.bg !== 'none' ? { kind: 'solid', color: o.bg } : null);
+  // the colour right under the artworks: glow fades into it
+  const bgUnder = (S.card ? parseColor(st.card.color || '#ffffff') : null) ||
+    (bgStyle && (bgStyle.kind === 'solid' || bgStyle.kind === 'gradient') ? parseColor(bgStyle.color || '#ffffff') : null) ||
+    (bgStyle && bgStyle.kind !== 'none' ? parseColor(bgStyle.color || '#ffffff') : null) || FX_WHITE;
   const gWarp = o.warp && o.warp.type && o.warp.type !== 'off' ? o.warp : null;
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i], c = L.cells[i], ov = e.ov || {};
@@ -1887,6 +2249,13 @@ function buildSheet(entries, o, progress) {
         if (grown) { sticker = shrunk(grown, t); grown.delete(); }
       }
     }
+    // stage 5 look of this artwork
+    const F = fxOf(o, ov), kk = c.fw / 600;
+    const fseed = F ? (F.seed ^ hashStr(String(e.id || e.name || i))) >>> 0 : 0, frnd = F ? mulberry32(fseed) : null;
+    if (F && !sil && (F.glow !== 'none' || F.outline === 'sil' || F.wear !== 'none')) {
+      sil = silOf(e.prep).copy(); pkT(sil, c.m);
+      if (clip) sil = opR(sil, clip, PK.PathOp.INTERSECT) || sil;
+    }
     // card and its shadow (the card itself is never bent)
     if (S.card) {
       const cardP = roundRect(c.x, c.y, c.w, c.ch, (st.card.radius ?? 24) * K);
@@ -1899,12 +2268,32 @@ function buildSheet(entries, o, progress) {
       const sp = translated(base, sdx, sdy), inner = shrunk(base, SEAM); const t = opR(sp, inner, PK.PathOp.DIFFERENCE); inner.delete();
       if (t) body += emit(t, st.shadow.color || '#1a1a1a'); (t || sp).delete();
     }
+    // glow: solid rings fading from the glow colour into the background, widest first
+    const neon = F && F.glow === 'neon';
+    if (F && F.glow !== 'none' && sil) {
+      // the brightest colour that covers a real part of the artwork, so a white flag still glows
+      const pal = palette([e.prep]).filter(x => x.a > 0.04).sort((x, y) => y.sat * (0.4 + y.lum) - x.sat * (0.4 + x.lum));
+      const dom = parseColor((pal[0] && pal[0].sat > 0.15 ? pal[0].hex : null) || '#ffc629');
+      const gc = parseColor(F.glowColor) || dom;
+      const base = sticker || outer || sil, n = 6, G = Math.max(2, Math.min(F.glowSize * kk, c.fw * 0.12));
+      for (let s = n; s >= 1; s--) {
+        const gp = grow(base, G * s / n), f = 0.1 + 0.7 * Math.pow((n - s) / (n - 1), 1.3);
+        body += emit(gp, toHex(mixC(gc, bgUnder, f))); gp.delete();
+      }
+    }
     // texture mask over the shown part
     let mask = null;
     const area = sticker || outer || sil || clip;
     const mb = area ? boundsOf(area) : [c.fx, c.fy, c.fx + c.fw, c.fy + c.fh];
     if (tex) mask = maskFor(tex, mb);
     const look = mask && o.maskRaster ? rasterize(mask, mb, o.maskRaster) : null;
+    // crayon on every colour alike: paper grain shows through all of them
+    const toothOf = (lay, b) => tiledMask(toothTile(F.seed + lay * 131, [0.55, 0.9, 1.35][Math.max(1, Math.min(3, Math.round(F.pow))) - 1]), kk, c.fx, c.fy, b);
+    const allCrayon = F && F.draw === 'crayon' && F.layers === 'same' && (!F.drawBase || F.drawBase === 'same' || F.drawBase === 'crayon');
+    const tooth0 = allCrayon ? toothOf(0, mb) : null;
+    // colours lying under others get slightly wider grain holes, so no rim of them shows inside the holes above
+    let tooth0W = null;
+    const toothWide = () => tooth0W || (tooth0W = grow(tooth0, Math.max(0.6, 0.9 * kk)));
     let wide = null;
     // Colours that lie under other colours keep wide holes where they are hidden,
     // so no thin rim of them shows inside scratches of the colour on top.
@@ -1914,24 +2303,53 @@ function buildSheet(entries, o, progress) {
       const t = opR(wide, mask, PK.PathOp.UNION);
       if (t) wide = t; else { wide.delete(); wide = null; }
     }
+    // wear: one cut for every colour (wider where a colour is hidden), or per colour below
+    let wearM = null;
+    if (F && F.wear !== 'none') {
+      const layered = e.prep.groups.some(g => g.vis);
+      if (F.layers === 'same' && layered) {
+        const [m, w] = wearMask(F.wear, F.wearPow, mb, sil, kk, frnd, Math.max(3, c.fw / 240));
+        wearM = m;
+        if (mask) { const t = opR(mask, m, PK.PathOp.UNION); if (t) mask = t; else cutFail++; } else mask = m.copy();
+        if (wide) { const t = opR(wide, w, PK.PathOp.UNION); if (t) wide = t; else cutFail++; w.delete(); } else wide = w;
+      } else {
+        wearM = wearMask(F.wear, F.wearPow, mb, sil, kk, frnd);
+        if (F.layers === 'same') { if (mask) { const t = opR(mask, wearM, PK.PathOp.UNION); if (t) mask = t; else cutFail++; } else mask = wearM.copy(); }
+      }
+    }
     if (sticker) {
       let sp = sticker.copy();
       const inner = shrunk(outer || sil, SEAM), t0 = opR(sp, inner, PK.PathOp.DIFFERENCE); inner.delete(); if (t0) sp = t0;
       if (mask) { const t = opR(sp, mask, PK.PathOp.DIFFERENCE); if (t) sp = t; else cutFail++; }
       body += emit(sp, stk.color || '#ffffff'); sp.delete();
     }
+    const tubes = [];
     for (let gi = 0; gi < e.prep.groups.length; gi++) {
       const g = e.prep.groups[gi];
+      const gc = g.color || parseColor(g.hex) || FX_BLACK;
+      const look = !F ? 'none' : (gi === 0 && F.drawBase && F.drawBase !== 'same' ? F.drawBase : F.draw);
       let q = null;
-      if (mask || clip) {
+      if (mask || clip || F) {
         q = g.path.copy(); pkT(q, c.m);
         if (clip) { const t = opR(q, clip, PK.PathOp.INTERSECT); if (t) q = t; else cutFail++; }
       }
+      // per-colour line: taken from the clean shape (big contours only), drawn with its own wobble
+      const edgeSrc = F && F.outline === 'each' && !g.grad ? bigContours(q, 30 * kk, 160) : null;
+      if (look !== 'none' && DRAW[look]) { const d = DRAW[look], r = rough(q, d.amp * (0.55 + 0.3 * F.pow) * kk, d.wave * kk, frnd, 80 * kk); q.delete(); q = r; }
+      // the part of this colour that shows (lower colours are hidden under upper ones)
+      let shown = null;
+      const shownOf = () => {
+        if (shown) return shown;
+        if (g.vis) { shown = g.vis.copy(); pkT(shown, c.m); if (clip) shown = opR(shown, clip, PK.PathOp.INTERSECT) || shown; }
+        else shown = q.copy();
+        return shown;
+      };
       if (mask) {
         let done = false;
         if (g.vis && wide) {
           let q2 = q.copy(), v = g.vis.copy(); pkT(v, c.m);
           if (clip) v = opR(v, clip, PK.PathOp.INTERSECT) || v;
+          if (look !== 'none') v = opR(v, q, PK.PathOp.INTERSECT) || v; // keep the drawn edge
           let t;
           if ((t = opR(q2, wide, PK.PathOp.DIFFERENCE))) { q2 = t;
             if ((t = opR(v, mask, PK.PathOp.DIFFERENCE))) { v = t;
@@ -1941,10 +2359,76 @@ function buildSheet(entries, o, progress) {
         }
         if (!done) { const t = opR(q, mask, PK.PathOp.DIFFERENCE); if (t) q = t; else cutFail++; }
       }
+      if (wearM && F.layers !== 'same') {
+        // 'top': the bottom colour stays whole and shows through; 'each': every colour has its own wear
+        const own = F.layers === 'each' ? wearMask(F.wear, F.wearPow, mb, q, kk, mulberry32((fseed + (gi + 1) * 977) >>> 0)) : (gi === 0 ? null : wearM.copy());
+        if (own) { const t = opR(q, own, PK.PathOp.DIFFERENCE); if (t) q = t; else cutFail++; own.delete(); }
+      }
+      if (tooth0) { const u = opR(q, g.vis ? toothWide() : tooth0, PK.PathOp.DIFFERENCE); if (u) q = u; else cutFail++; }
+      else if (look === 'crayon') {
+        let t = toothOf(F.layers === 'each' ? gi + 1 : 0, boundsOf(q)); const sh = shownOf();
+        const ti = opR(t, sh, PK.PathOp.INTERSECT);
+        if (ti) { t = ti; const u = opR(q, t, PK.PathOp.DIFFERENCE); if (u) q = u; else cutFail++; }
+        t.delete(); if (shown) { shown.delete(); shown = null; }
+      }
       let fill = g.hex;
       if (g.grad) { const id = 'gr' + (++gradCount); defs.push(gradDef(g.grad, c.m, id)); fill = `url(#${id})`; }
+      const flat = !g.grad;
+      if (neon && flat) fill = toHex(mixC(gc, NEON_DARK, 0.28));
+      if (look === 'pencil' && flat) fill = toHex(mixC(gc, bgUnder, 0.2 + 0.08 * F.pow));
       body += q ? emit(q, fill) : emit(g.path, fill, c.m);
+      if (F && q && flat && !neon) {
+        const pw = Math.max(1, Math.min(3, Math.round(F.pow)));
+        if (look === 'pencil') {
+          const sh = shownOf(), ang = 0.85 + (F.layers === 'same' ? 0 : gi * 0.6);
+          const h = hatchIn(sh, ang, (8 - 1.6 * pw) * kk, 1.5 * kk, frnd);
+          body += emit(h, g.hex, I, 0.05); h.delete();
+          if (pw > 1) { // cross-hatching, darker, for strong pencil
+            const h2 = hatchIn(sh, ang + 1.25, (13 - 2.5 * pw) * kk, 1.1 * kk, frnd);
+            body += emit(h2, toHex(mixC(gc, FX_BLACK, 0.85)), I, 0.05); h2.delete();
+          }
+          const ed = bigContours(q, 40 * kk); ed.stroke({ width: 1.5 * kk, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND }); ed.setFillType(PK.FillType.WINDING);
+          body += emit(ed, toHex(mixC(gc, FX_BLACK, 0.75)), I, 0.05); ed.delete();
+        } else if (look === 'paint') {
+          const sh = shownOf(), b = boundsOf(sh), ang = (frnd() - 0.5) * 0.5 + (F.layers === 'same' ? 0 : gi * 0.4);
+          const n = Math.round((5 + 6 * pw) * Math.max(0.3, (b[2] - b[0]) * (b[3] - b[1]) / (360000 * kk * kk)));
+          for (const [mix, to] of [[0.8, FX_WHITE], [0.84, FX_BLACK]]) {
+            let st2 = streaks(b, ang, kk, frnd, n); const t = opR(st2, sh, PK.PathOp.INTERSECT);
+            if (t) { st2 = t; body += emit(st2, toHex(mixC(gc, to, mix)), I, 0.05); }
+            st2.delete();
+          }
+        }
+        if (F.outline === 'each') {
+          const d = DRAW[look] || DRAW.crayon, ed = rough(edgeSrc, d.amp * 0.9 * kk, d.wave * kk, frnd, 30 * kk);
+          ed.stroke({ width: F.outW * 0.45 * kk, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND }); ed.setFillType(PK.FillType.WINDING);
+          body += emit(ed, toHex(parseColor(F.outColor) || mixC(gc, FX_BLACK, 0.5))); ed.delete();
+        }
+      }
+      if (neon && flat && q) tubes.push([shownOf().copy(), gc]);
+      if (shown) shown.delete();
+      if (edgeSrc) edgeSrc.delete();
       if (q) q.delete();
+    }
+    // neon tubes along the edges of every colour, a bright core inside each
+    if (tubes.length) {
+      const tw = Math.max(2, 11 * kk * F.glowSize / 36);
+      for (const [sh, gc] of tubes) {
+        for (const [w, mix] of [[tw, 0.85], [tw * 0.38, 0.3]]) {
+          let t = sh.copy(); t.stroke({ width: w, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND }); t.setFillType(PK.FillType.WINDING);
+          if (clip) t = opR(t, clip, PK.PathOp.INTERSECT) || t;
+          body += emit(t, toHex(mixC(gc, FX_WHITE, mix))); t.delete();
+        }
+        sh.delete();
+      }
+    }
+    // a hand-drawn line round the whole artwork
+    if (F && F.outline === 'sil' && sil) {
+      const d = DRAW[F.draw] || DRAW.crayon; let r = rough(sil, d.amp * 1.2 * kk, d.wave * kk, frnd);
+      r.stroke({ width: F.outW * kk, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND }); r.setFillType(PK.FillType.WINDING);
+      if (F.draw === 'crayon' || F.draw === 'none') { const t = toothOf(9, boundsOf(r)); r = opR(r, t, PK.PathOp.DIFFERENCE) || r; t.delete(); }
+      let oc = parseColor(F.outColor);
+      if (!oc) { const cs = e.prep.groups.map(g => g.color || parseColor(g.hex)).filter(Boolean).sort((a, b) => luminance(a) - luminance(b)); oc = mixC(cs[0] || FX_BLACK, FX_BLACK, 0.55); }
+      body += emit(r, toHex(oc)); r.delete();
     }
     if (ring) {
       if (mask) { const t = opR(ring, mask, PK.PathOp.DIFFERENCE); if (t) ring = t; else cutFail++; }
@@ -1958,13 +2442,12 @@ function buildSheet(entries, o, progress) {
         body += emit(cp, o.capColor || '#1a1a1a', I, 0.05); cp.delete();
       }
     }
-    for (const p of [mask, wide, clip, sil, outer, ring, sticker]) if (p) safeDelete(p);
+    for (const p of [mask, wide, clip, sil, outer, ring, sticker, wearM, tooth0, tooth0W]) if (p) safeDelete(p);
     parts.push(`<g id="${gid}">${body}</g>`);
     per.push({ id: e.id, gid, segs: segs - seg0, look });
     if (progress) progress(i + 1, entries.length);
   }
   // background: stage 2 style object, or the plain colour of stage 1
-  const bgStyle = st.bg && st.bg.kind ? st.bg : (o.bg && o.bg !== 'none' ? { kind: 'solid', color: o.bg } : null);
   const bg = background(L, bgStyle, K, defs, dec);
   const hd = header(L, o, entries.length, dec, entries);
   segs += hd.segs;
@@ -2000,16 +2483,18 @@ function buildSingle(entry, o, prior, seedBase) {
     tex = { tile: o.texture.tile, scale: c.fw * (o.texture.rel || 1) / o.texture.tile.w, ox: c.fx, oy: c.fy };
   }
   const limit = o.simLimit ?? 0.5, tries = o.simTries ?? 6;
+  const F0 = fxOf(o, ov), wearOn = !!(F0 && F0.wear !== 'none'), vary = tex || wearOn;
   let best = null;
-  for (let t = 0; t < (tex ? tries : 1); t++) {
+  for (let t = 0; t < (vary ? tries : 1); t++) {
     const seed = (seedBase + Math.imul(t, 0x9E3779B1)) >>> 0;
     const res = buildSheet([entry], Object.assign({}, q, {
-      texture: tex ? Object.assign({}, tex, { variant: { seed } }) : null, maskRaster: tex ? 40 : 0,
+      texture: tex ? Object.assign({}, tex, { variant: { seed } }) : null, maskRaster: vary ? 40 : 0,
+      fx: wearOn ? Object.assign({}, o.fx, { seed: ((+(o.fx && o.fx.seed) || 1) + t * 101) }) : o.fx,
     }));
     const look = res.report.per[0] && res.report.per[0].look;
     let sim = 0, with_ = -1;
     if (look) prior.forEach((p, i) => { const v = iou(look, p.look); if (v > sim) { sim = v; with_ = i; } });
-    const cand = { svg: res.svg, report: res.report, seed: tex ? seed : 0, sim, simWith: with_, look, tries: t + 1 };
+    const cand = { svg: res.svg, report: res.report, seed: vary ? seed : 0, sim, simWith: with_, look, tries: t + 1 };
     if (!best || sim < best.sim) best = cand;
     if (sim <= limit) break;
   }

@@ -96,18 +96,31 @@ function metadata(a, opt) {
   const SHAPEW = { shield: 'shield', shield2: 'shield', heart: 'heart', star: 'star', hex: 'hexagon', oct: 'octagon', diamond: 'diamond', triangle: 'triangle', tridown: 'triangle', stamp: 'postage stamp', rosette: 'rosette', pin: 'map pin', bubble: 'speech bubble', pennant: 'pennant', ribbon: 'ribbon', banner: 'ribbon banner', drop: 'drop', arch: 'arch' };
   const shapeWord = SHAPEW[a.shape] || '';
   const look = [round ? 'round badge' : square ? 'square badge' : rounded ? 'rounded corners' : shapeWord ? shapeWord + ' shape' : '', a.sticker ? 'sticker style' : '', a.frame ? 'with frame' : '', a.shadow ? 'and shadow' : ''].filter(Boolean).join(' ');
+  // stage 5 looks: drawn style, glow, wear
+  const fx = a.fx || {};
+  const DRAWW = { pencil: ['Hand drawn colored pencil sketch with hatching', 'drawn by hand with colored pencil hatching', ['pencil', 'sketch', 'hand drawn', 'colored pencil', 'hatching', 'drawing']],
+    crayon: ['Hand drawn crayon style with paper grain', 'drawn by hand with wax crayons and a visible paper grain', ['crayon', 'hand drawn', 'childish', 'chalk', 'doodle', 'kids drawing']],
+    paint: ['Hand painted style with brush strokes', 'painted by hand with visible brush strokes', ['paint', 'painted', 'brush strokes', 'brush', 'acrylic', 'artistic']] };
+  const WEARW = { cracks: ['cracked old paint', ['cracked', 'cracks', 'old', 'aged', 'weathered']], scratches: ['scratched worn surface', ['scratched', 'scratches', 'worn', 'old']],
+    edges: ['worn torn edges', ['worn edges', 'torn', 'distressed', 'damaged']], dust: ['dusty aged surface', ['dusty', 'dust', 'aged', 'grain']],
+    chips: ['chipped paint', ['chipped', 'chipped paint', 'damaged', 'old']], peel: ['peeling paint', ['peeling paint', 'peeled', 'weathered', 'old']],
+    grunge: ['grunge distressed look', ['grunge', 'distressed', 'worn', 'vintage']] };
+  const GLOWW = { glow: ['with a glowing light halo', ['glow', 'glowing', 'light', 'shine']], neon: ['Neon light style', ['neon', 'neon light', 'glow', 'night', 'electric']] };
+  const dw = DRAWW[fx.draw], ww = WEARW[fx.wear], gw = GLOWW[fx.glow];
+  const fxTitle = [gw && fx.glow === 'neon' ? gw[0] : '', dw ? dw[0] : '', ww ? ww[0] : '', gw && fx.glow === 'glow' ? gw[0] : '', fx.outline && fx.outline !== 'none' ? 'hand drawn outline' : ''].filter(Boolean).join(', ');
+  const fxDesc = [dw ? dw[1] : '', ww ? 'with ' + ww[0] + ' for an aged look' : '', gw ? (fx.glow === 'neon' ? 'glowing like neon tubes' : gw[0]) : ''].filter(Boolean).join(', ');
   let title, desc;
   if (flag) {
     title = `${waving ? 'Waving flag' : 'Flag'} of ${place}, national symbol of ${place} in ${colPhrase || 'national colors'}.`;
-    title += a.texture ? ' Grunge scratched texture, worn distressed retro design' : ' Flat design, clean shapes and national colors';
+    title += fxTitle ? ' ' + fxTitle[0].toUpperCase() + fxTitle.slice(1) + (a.texture ? ', grunge texture' : '') : a.texture ? ' Grunge scratched texture, worn distressed retro design' : ' Flat design, clean shapes and national colors';
     if (look) title += ', ' + look;
     title += '. Patriotic banner for travel, geography and independence day.';
-    desc = `The flag of ${place} drawn as clean shapes in ${colPhrase || 'its national colors'}` + (a.texture ? ', covered with a grunge scratched texture for a worn, distressed, vintage look' : ', in a flat style without effects') +
+    desc = `The flag of ${place} drawn as clean shapes in ${colPhrase || 'its national colors'}` + (fxDesc ? ', ' + fxDesc : '') + (a.texture ? ', covered with a grunge scratched texture for a worn, distressed, vintage look' : fxDesc ? '' : ', in a flat style without effects') +
       (look ? ', shown as a ' + look : '') + `. A patriotic national symbol of ${place} for travel and tourism, geography lessons, news, elections, sport events, holidays and independence day designs.`;
   } else {
     const subj = titleCase(cap || 'Graphic element');
-    title = `${subj}, ${colPhrase ? colPhrase + ' ' : ''}graphic design element.` + (a.texture ? ' Grunge scratched texture, worn distressed retro style' : ' Flat design, clean simple shapes') + (look ? ', ' + look : '') + '. Isolated artwork for print, web and decoration.';
-    desc = `${subj} drawn as clean shapes${colPhrase ? ' in ' + colPhrase : ''}` + (a.texture ? ', with a grunge scratched texture for a worn, distressed, vintage look' : ', in a flat style without effects') + (look ? ', shown as a ' + look : '') + '. An isolated graphic element for posters, cards, web pages, presentations, stickers and decoration.';
+    title = `${subj}, ${colPhrase ? colPhrase + ' ' : ''}graphic design element.` + (fxTitle ? ' ' + fxTitle[0].toUpperCase() + fxTitle.slice(1) : a.texture ? ' Grunge scratched texture, worn distressed retro style' : ' Flat design, clean simple shapes') + (look ? ', ' + look : '') + '. Isolated artwork for print, web and decoration.';
+    desc = `${subj} drawn as clean shapes${colPhrase ? ' in ' + colPhrase : ''}` + (fxDesc ? ', ' + fxDesc : '') + (a.texture ? ', with a grunge scratched texture for a worn, distressed, vintage look' : fxDesc ? '' : ', in a flat style without effects') + (look ? ', shown as a ' + look : '') + '. An isolated graphic element for posters, cards, web pages, presentations, stickers and decoration.';
   }
   title = clip(sentence(title.replace(FORMAT, '')), 200);
   desc = clip(sentence(desc.replace(FORMAT, '')), 200);
@@ -120,7 +133,12 @@ function metadata(a, opt) {
   if (flag) { add(placeKw); add('flag of ' + placeKw); add(placeKw + ' flag'); add('national flag'); add('flag'); }
   for (const w of words(cap)) add(w);
   cols.forEach(add);
-  if (a.texture) TEX_WORDS.slice(0, 8).forEach(add); else FLAT_WORDS.slice(0, 2).forEach(add);
+  if (gw && fx.glow === 'neon') gw[1].forEach(add);
+  if (dw) dw[2].forEach(add);
+  if (ww) ww[1].forEach(add);
+  if (gw && fx.glow === 'glow') gw[1].forEach(add);
+  if (fx.outline && fx.outline !== 'none') add('outline');
+  if (a.texture || ww) TEX_WORDS.slice(0, ww ? 4 : 8).forEach(add); else if (!dw && !gw) FLAT_WORDS.slice(0, 2).forEach(add);
   if (round) ['circle', 'round', 'badge', 'button'].forEach(add);
   if (square) ['square', 'badge'].forEach(add);
   if (rounded) ['rounded', 'rounded corners'].forEach(add);
@@ -133,7 +151,7 @@ function metadata(a, opt) {
   if (a.captioned) add('label');
   for (const cat of String(a.categories || '').split('|')) for (const w of words(cat)) if (!/^(flags?|uploaded|bot|license|cc|pd|by|sa|self|published|created|with|inkscape|valid|invalid|images?|media|location|needing|categories|svgs?)$/.test(w)) add(w);
   (isFlag ? POOL_FLAG : POOL_ANY).forEach(add);
-  if (a.texture) TEX_WORDS.slice(8).forEach(add); else FLAT_WORDS.slice(2).forEach(add);
+  if (a.texture || ww) TEX_WORDS.slice(8).forEach(add); else if (!dw && !gw) FLAT_WORDS.slice(2).forEach(add);
   POOL_ANY.forEach(add);
   const seen = new Set(), list = [];
   for (const w of k) { if (w === 'vector' || w === 'eps' || seen.has(w)) continue; seen.add(w); list.push(w); }

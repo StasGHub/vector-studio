@@ -57,6 +57,8 @@
         <label>Форма <select id="pkShape"></select></label>
         <label>Наклейка <select id="pkSticker"><option value="">как у всех</option><option value="1">да</option><option value="0">нет</option></select></label>
         <label>Деформация <select id="pkWarp"></select></label>
+        <label>Рисованный вид <select id="pkDraw"><option value="">как у всех</option><option value="none">без эффекта</option><option value="pencil">карандаш</option><option value="crayon">мелки</option><option value="paint">краски</option></select></label>
+        <label>Потёртость <select id="pkWear"></select></label>
         <div class="row small"><button id="pkDetect" title="Найти, какой формы знак на артборде: круг, треугольник, квадрат">Определить форму</button><button id="pkReset">Сбросить своё</button></div>
       </div>
       <ol id="setList" class="set"></ol>
@@ -142,7 +144,38 @@
     </div>
 
     <div class="card">
-      <h2>6. Оформление</h2>
+      <h2>6. Эффекты и потёртости</h2>
+      <div class="form">
+        <label>Рисованный вид <select id="fxDraw"><option value="none">Нет</option><option value="pencil">Карандаш: штриховка</option><option value="crayon">Мелки: зерно бумаги</option><option value="paint">Краски: мазки</option></select></label>
+        <div class="sub" data-when="fxDraw!=none">
+          <label>Нижний слой <select id="fxDrawBase"><option value="same">так же</option><option value="pencil">карандаш</option><option value="crayon">мелки</option><option value="paint">краски</option><option value="none">без эффекта</option></select></label>
+          <label>Сила <select id="fxPow"><option value="1">слабо</option><option value="2" selected>средне</option><option value="3">сильно</option></select></label>
+        </div>
+        <label>Обводка от руки <select id="fxOutline"><option value="none">Нет</option><option value="sil">По контуру рисунка</option><option value="each">У каждого цвета</option></select></label>
+        <div class="sub" data-when="fxOutline!=none">
+          <label>Толщина, px <input id="fxOutW" type="number" min="2" max="40" value="6"></label>
+          <label class="chk"><input id="fxOutAuto" type="checkbox" checked> Цвет сам (тёмный оттенок)</label>
+          <label data-when="fxOutAuto=false">Цвет <input id="fxOutColor" type="color" value="#1a1a1a"></label>
+        </div>
+        <label>Свечение <select id="fxGlow"><option value="none">Нет</option><option value="glow">Ореол вокруг рисунка</option><option value="neon">Неон: трубки по краям цветов</option></select></label>
+        <div class="sub" data-when="fxGlow!=none">
+          <label>Размер, px <input id="fxGlowSize" type="range" min="10" max="80" step="2" value="36"></label>
+          <label class="chk"><input id="fxGlowAuto" type="checkbox" checked> Цвет сам (самый яркий цвет работы)</label>
+          <label data-when="fxGlowAuto=false">Цвет <input id="fxGlowColor" type="color" value="#ffc629"></label>
+          <small class="note" data-when="fxGlow=neon">Неон лучше смотрится на тёмном фоне (7. Оформление → фон).</small>
+        </div>
+        <label>Потёртости <select id="fxWear"></select></label>
+        <div class="sub" data-when="fxWear!=none">
+          <label>Сила <select id="fxWearPow"><option value="1">слабо</option><option value="2" selected>средне</option><option value="3">сильно</option></select></label>
+          <label>По слоям <select id="fxLayers"><option value="same">одинаково, насквозь до фона</option><option value="top">только верхние цвета, под ними виден нижний</option><option value="each">у каждого цвета свои</option></select></label>
+        </div>
+        <label>Вариант узора <input id="fxSeed" type="number" min="1" max="999" value="1"></label>
+        <small class="note">Всё строится сплошными заливками: свечение из колец, штрихи и обводки переведены в контуры, без прозрачности и растра. В наборе можно задать свой вид и потёртость отдельной работе.</small>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>7. Оформление</h2>
       <div class="form">
         <label>Мой стиль <select id="styleSel"><option value="">— не выбран —</option></select></label>
         <div class="row small btns">
@@ -195,7 +228,7 @@
     </div>
 
     <div class="card">
-      <h2>7. Текстура (вырезание)</h2>
+      <h2>8. Текстура (вырезание)</h2>
       <div class="form">
         <label>Текстура <select id="texSel"><option value="">Без текстуры</option><option value="proc">Тестовые царапины</option></select></label>
         <label class="file wide">Загрузить свою (SVG, PNG, JPG)<input id="texFile" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/*"></label>
@@ -223,17 +256,17 @@
     </div>
 
     <div class="card">
-      <h2>8. Проверка Adobe Stock</h2>
+      <h2>9. Проверка Adobe Stock</h2>
       <ul id="audit" class="audit"><li class="muted">Появится после сборки</li></ul>
       <div id="warnings" class="warnings"></div>
       <div class="row">
         <input id="fileName" value="vector-set" spellcheck="false">
         <button id="download" class="primary" disabled>Скачать SVG</button>
       </div>
-      <small class="note">SVG Adobe Stock принимает напрямую. EPS 10 для других стоков делает скрипт Illustrator из архива отдельных файлов (карточка 9).</small>
+      <small class="note">SVG Adobe Stock принимает напрямую. EPS 10 для других стоков делает скрипт Illustrator из архива отдельных файлов (карточка 10).</small>
     </div>
     <div class="card">
-      <h2>9. Отдельные файлы и метаданные</h2>
+      <h2>10. Отдельные файлы и метаданные</h2>
       <div class="form">
         <label class="chk"><input id="sgStyle" type="checkbox" checked> Оформление как на листе (форма, рамка, тень, фон)</label>
         <label class="chk"><input id="sgCaptions" type="checkbox"> Подпись на каждом файле</label>
