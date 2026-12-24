@@ -1017,13 +1017,14 @@ function rotateTile(t, deg) {
 VS.rotateTile = rotateTile;
 
 /** Mask covering rect r=[x0,y0,x1,y1] (sheet px) from a tile of size scale*w × scale*h. */
-function tiledMask(tile, scale, ox, oy, r) {
+function tiledMask(tile, scale, ox, oy, r, noClip) {
   const tw = tile.w * scale, th = tile.h * scale;
   const p = PK.NewPath();
   p.setFillType(tile.mask.getFillType()); // copies never overlap, so the tile's own rule holds
   const i0 = Math.floor((r[0] - ox) / tw), i1 = Math.floor((r[2] - ox) / tw);
   const j0 = Math.floor((r[1] - oy) / th), j1 = Math.floor((r[3] - oy) / th);
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) p.addPath(tile.mask, scale, 0, 0, scale, ox + i * tw, oy + j * th);
+  if (noClip) return p; // only ever cut away: the parts outside r do no harm
   const rect = PK.NewPath(); rect.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
   p.op(rect, PK.PathOp.INTERSECT); rect.delete();
   return p;
@@ -2065,21 +2066,45 @@ function wearMask(kind, s, b, on, k, rnd, wideBy) {
 VS.wearMask = wearMask; VS.WEAR = WEAR;
 /** Paper grain for crayon: short slanted dashes in a 400×400 tile (cached by seed and density). */
 const toothCache = new Map();
-function toothTile(seed, dens) {
-  const key = seed + '|' + dens;
+function toothTile(seed, dens, wide) {
+  const key = seed + '|' + dens + '|' + (wide || 0);
   if (toothCache.has(key)) return toothCache.get(key);
   const rnd = mulberry32(seed), T = 400, polys = [];
   const n = Math.round(380 * dens);
   for (let i = 0; i < n; i++) {
     const x = rnd() * T, y = rnd() * T, len = 3 + rnd() * 9, w = 0.8 + rnd() * 1.8, a = -0.75 + (rnd() - 0.5) * 0.6;
     const c = Math.cos(a) * len / 2, s = Math.sin(a) * len / 2, nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
-    polys.push([x - c, y - s, x - c * 0.3 + nx, y - s * 0.3 + ny, x + c * 0.4 + nx * 0.8, y + s * 0.4 + ny * 0.8, x + c, y + s, x + c * 0.3 - nx, y + s * 0.3 - ny, x - c * 0.4 - nx * 0.8, y - s * 0.4 - ny * 0.8]);
+    const pg = [x - c, y - s, x - c * 0.3 + nx, y - s * 0.3 + ny, x + c * 0.4 + nx * 0.8, y + s * 0.4 + ny * 0.8, x + c, y + s, x + c * 0.3 - nx, y + s * 0.3 - ny, x - c * 0.4 - nx * 0.8, y - s * 0.4 - ny * 0.8];
+    polys.push(wide ? inflate(pg, wide) : pg);
   }
   const m = polysPath(polys); try { m.simplify(); } catch (e) {}
   const t = clipTile(m, T, T);
-  if (toothCache.size > 8) { const [k0, v0] = toothCache.entries().next().value; v0.mask.delete(); toothCache.delete(k0); }
+  if (toothCache.size > 12) { const [k0, v0] = toothCache.entries().next().value; v0.mask.delete(); toothCache.delete(k0); }
   toothCache.set(key, t);
   return t;
+}
+/**
+ * Paper grain for crayon drawn on top, without path operations: short slanted dashes over box b,
+ * kept only where every corner lies inside `inside` (a coverage raster of the shape, grown by `grow` cells).
+ */
+function paperSpecks(seed, dens, b, inside, k, grow) {
+  const N = 220, W = b[2] - b[0], H = b[3] - b[1];
+  let img = rasterize(inside, b, N);
+  for (let g = 0; g < (grow || 0); g++) { // grow the covered area by one cell each round
+    const o = img.slice();
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!img[j * N + i] && ((i && img[j * N + i - 1]) || (i < N - 1 && img[j * N + i + 1]) || (j && img[(j - 1) * N + i]) || (j < N - 1 && img[(j + 1) * N + i]))) o[j * N + i] = 1;
+    img = o;
+  }
+  const at = (x, y) => { const i = Math.floor((x - b[0]) / W * N), j = Math.floor((y - b[1]) / H * N); return i >= 0 && j >= 0 && i < N && j < N && img[j * N + i]; };
+  const rnd = mulberry32(seed), polys = [], n = Math.round(380 * dens * W * H / (160000 * k * k));
+  for (let t = 0; t < n; t++) {
+    const x = b[0] + rnd() * W, y = b[1] + rnd() * H, len = (3 + rnd() * 9) * k, w = (0.8 + rnd() * 1.8) * k, a = -0.75 + (rnd() - 0.5) * 0.6;
+    const c = Math.cos(a) * len / 2, s = Math.sin(a) * len / 2, nx = -Math.sin(a) * w / 2, ny = Math.cos(a) * w / 2;
+    const pg = [x - c, y - s, x - c * 0.3 + nx, y - s * 0.3 + ny, x + c * 0.4 + nx * 0.8, y + s * 0.4 + ny * 0.8, x + c, y + s, x + c * 0.3 - nx, y + s * 0.3 - ny, x - c * 0.4 - nx * 0.8, y - s * 0.4 - ny * 0.8];
+    let ok = true; for (let i = 0; i < pg.length && ok; i += 2) ok = at(pg[i], pg[i + 1]);
+    if (ok) polys.push(pg);
+  }
+  return polysPath(polys);
 }
 /** Hatching over box b: broken, slightly wavy strokes at angle ang, gap px apart. */
 function hatch(b, ang, gap, w, rnd) {
@@ -2252,7 +2277,7 @@ function buildSheet(entries, o, progress) {
     // stage 5 look of this artwork
     const F = fxOf(o, ov), kk = c.fw / 600;
     const fseed = F ? (F.seed ^ hashStr(String(e.id || e.name || i))) >>> 0 : 0, frnd = F ? mulberry32(fseed) : null;
-    if (F && !sil && (F.glow !== 'none' || F.outline === 'sil' || F.wear !== 'none')) {
+    if (F && !sil && (F.glow !== 'none' || F.outline === 'sil' || F.wear !== 'none' || F.draw === 'crayon')) {
       sil = silOf(e.prep).copy(); pkT(sil, c.m);
       if (clip) sil = opR(sil, clip, PK.PathOp.INTERSECT) || sil;
     }
@@ -2288,12 +2313,8 @@ function buildSheet(entries, o, progress) {
     if (tex) mask = maskFor(tex, mb);
     const look = mask && o.maskRaster ? rasterize(mask, mb, o.maskRaster) : null;
     // crayon on every colour alike: paper grain shows through all of them
-    const toothOf = (lay, b) => tiledMask(toothTile(F.seed + lay * 131, [0.55, 0.9, 1.35][Math.max(1, Math.min(3, Math.round(F.pow))) - 1]), kk, c.fx, c.fy, b);
+    const toothOf = (lay, b, wide, dens) => tiledMask(toothTile(F.seed + lay * 131, dens || [0.55, 0.9, 1.35][Math.max(1, Math.min(3, Math.round(F.pow))) - 1], wide), kk, c.fx, c.fy, b, true);
     const allCrayon = F && F.draw === 'crayon' && F.layers === 'same' && (!F.drawBase || F.drawBase === 'same' || F.drawBase === 'crayon');
-    const tooth0 = allCrayon ? toothOf(0, mb) : null;
-    // colours lying under others get slightly wider grain holes, so no rim of them shows inside the holes above
-    let tooth0W = null;
-    const toothWide = () => tooth0W || (tooth0W = grow(tooth0, Math.max(0.6, 0.9 * kk)));
     let wide = null;
     // Colours that lie under other colours keep wide holes where they are hidden,
     // so no thin rim of them shows inside scratches of the colour on top.
@@ -2364,8 +2385,7 @@ function buildSheet(entries, o, progress) {
         const own = F.layers === 'each' ? wearMask(F.wear, F.wearPow, mb, q, kk, mulberry32((fseed + (gi + 1) * 977) >>> 0)) : (gi === 0 ? null : wearM.copy());
         if (own) { const t = opR(q, own, PK.PathOp.DIFFERENCE); if (t) q = t; else cutFail++; own.delete(); }
       }
-      if (tooth0) { const u = opR(q, g.vis ? toothWide() : tooth0, PK.PathOp.DIFFERENCE); if (u) q = u; else cutFail++; }
-      else if (look === 'crayon') {
+      if (look === 'crayon' && !allCrayon) {
         let t = toothOf(F.layers === 'each' ? gi + 1 : 0, boundsOf(q)); const sh = shownOf();
         const ti = opR(t, sh, PK.PathOp.INTERSECT);
         if (ti) { t = ti; const u = opR(q, t, PK.PathOp.DIFFERENCE); if (u) q = u; else cutFail++; }
@@ -2425,10 +2445,18 @@ function buildSheet(entries, o, progress) {
     if (F && F.outline === 'sil' && sil) {
       const d = DRAW[F.draw] || DRAW.crayon; let r = rough(sil, d.amp * 1.2 * kk, d.wave * kk, frnd);
       r.stroke({ width: F.outW * kk, join: PK.StrokeJoin.ROUND, cap: PK.StrokeCap.ROUND }); r.setFillType(PK.FillType.WINDING);
-      if (F.draw === 'crayon' || F.draw === 'none') { const t = toothOf(9, boundsOf(r)); r = opR(r, t, PK.PathOp.DIFFERENCE) || r; t.delete(); }
+      if (F.draw === 'none' || (F.draw === 'crayon' && !allCrayon)) { const t = toothOf(9, boundsOf(r), 0, 0.45); r = opR(r, t, PK.PathOp.DIFFERENCE) || r; t.delete(); }
       let oc = parseColor(F.outColor);
       if (!oc) { const cs = e.prep.groups.map(g => g.color || parseColor(g.hex)).filter(Boolean).sort((a, b) => luminance(a) - luminance(b)); oc = mixC(cs[0] || FX_BLACK, FX_BLACK, 0.55); }
       body += emit(r, toHex(oc)); r.delete();
+    }
+    // crayon on every colour: paper grain in the colour under the artwork (sticker, card or background), drawn on top once
+    if (allCrayon && sil) {
+      const base = sticker || sil, bb = boundsOf(base), pad = F.outline === 'sil' ? F.outW * kk : 0;
+      const box = [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
+      const g = pad ? Math.ceil(pad / ((box[2] - box[0]) / 220)) : 0;
+      const sp = paperSpecks(F.seed + 17, [0.55, 0.9, 1.35][Math.max(1, Math.min(3, Math.round(F.pow))) - 1], box, base, kk, g);
+      body += emit(sp, toHex(stk ? (parseColor(stk.color || '#ffffff') || FX_WHITE) : bgUnder), I, 0.05); sp.delete();
     }
     if (ring) {
       if (mask) { const t = opR(ring, mask, PK.PathOp.DIFFERENCE); if (t) ring = t; else cutFail++; }
@@ -2442,7 +2470,7 @@ function buildSheet(entries, o, progress) {
         body += emit(cp, o.capColor || '#1a1a1a', I, 0.05); cp.delete();
       }
     }
-    for (const p of [mask, wide, clip, sil, outer, ring, sticker, wearM, tooth0, tooth0W]) if (p) safeDelete(p);
+    for (const p of [mask, wide, clip, sil, outer, ring, sticker, wearM]) if (p) safeDelete(p);
     parts.push(`<g id="${gid}">${body}</g>`);
     per.push({ id: e.id, gid, segs: segs - seg0, look });
     if (progress) progress(i + 1, entries.length);
