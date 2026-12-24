@@ -75,7 +75,7 @@ function words(s) { return translit(s).toLowerCase().replace(FORMAT, ' ').split(
 function cleanCaption(c) { return translit(c || '').replace(/\.(svg|png|jpe?g)$/i, '').replace(/[_]+/g, ' ').replace(FORMAT, ' ').replace(/[;:!?()[\]{}"«»|/\\]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 function titleCase(s) { return s.replace(/\b([a-z])/g, (m, c, i) => (i && /\b(of|and|the|de|la|du|in|on|for)\b/.test(s.slice(i, i + 4)) ? c : c.toUpperCase())); }
 function sentence(s) { s = s.replace(/[^A-Za-z0-9.,' -]+/g, ' ').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').replace(/,+/g, ',').replace(/\.+/g, '.').trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
-function clip(s, n) { if (s.length <= n) return s; s = s.slice(0, n + 1).replace(/[\s,]+\S*$/, ''); return s.replace(/[,\s]+$/, '') + (/[.]$/.test(s) ? '' : '.'); }
+function clip(s, n) { if (s.length <= n) return s; s = s.slice(0, n + 1).replace(/[\s,]+\S*$/, ''); while (/\s(and|or|for|with|of|in|on|the|a|an|to|as)$/i.test(s)) s = s.replace(/\s+\S+$/, ''); s = s.replace(/[,\s]+$/, ''); return s + (/[.]$/.test(s) ? '' : '.'); }
 
 /**
  * Metadata for one artwork.
@@ -115,12 +115,12 @@ function metadata(a, opt) {
     title += fxTitle ? ' ' + fxTitle[0].toUpperCase() + fxTitle.slice(1) + (a.texture ? ', grunge texture' : '') : a.texture ? ' Grunge scratched texture, worn distressed retro design' : ' Flat design, clean shapes and national colors';
     if (look) title += ', ' + look;
     title += '. Patriotic banner for travel, geography and independence day.';
-    desc = `The flag of ${place} drawn as clean shapes in ${colPhrase || 'its national colors'}` + (fxDesc ? ', ' + fxDesc : '') + (a.texture ? ', covered with a grunge scratched texture for a worn, distressed, vintage look' : fxDesc ? '' : ', in a flat style without effects') +
+    desc = `The flag of ${place} ${dw ? 'in' : 'drawn as clean shapes in'} ${colPhrase || 'its national colors'}` + (fxDesc ? ', ' + fxDesc : '') + (a.texture ? ', covered with a grunge scratched texture for a worn, distressed, vintage look' : fxDesc ? '' : ', in a flat style without effects') +
       (look ? ', shown as a ' + look : '') + `. A patriotic national symbol of ${place} for travel and tourism, geography lessons, news, elections, sport events, holidays and independence day designs.`;
   } else {
     const subj = titleCase(cap || 'Graphic element');
     title = `${subj}, ${colPhrase ? colPhrase + ' ' : ''}graphic design element.` + (fxTitle ? ' ' + fxTitle[0].toUpperCase() + fxTitle.slice(1) : a.texture ? ' Grunge scratched texture, worn distressed retro style' : ' Flat design, clean simple shapes') + (look ? ', ' + look : '') + '. Isolated artwork for print, web and decoration.';
-    desc = `${subj} drawn as clean shapes${colPhrase ? ' in ' + colPhrase : ''}` + (fxDesc ? ', ' + fxDesc : '') + (a.texture ? ', with a grunge scratched texture for a worn, distressed, vintage look' : fxDesc ? '' : ', in a flat style without effects') + (look ? ', shown as a ' + look : '') + '. An isolated graphic element for posters, cards, web pages, presentations, stickers and decoration.';
+    desc = `${subj}${dw ? '' : ' drawn as clean shapes'}${colPhrase ? ' in ' + colPhrase : ''}` + (fxDesc ? ', ' + fxDesc : '') + (a.texture ? ', with a grunge scratched texture for a worn, distressed, vintage look' : fxDesc ? '' : ', in a flat style without effects') + (look ? ', shown as a ' + look : '') + '. An isolated graphic element for posters, cards, web pages, presentations, stickers and decoration.';
   }
   title = clip(sentence(title.replace(FORMAT, '')), 200);
   desc = clip(sentence(desc.replace(FORMAT, '')), 200);
