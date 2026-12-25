@@ -1,4 +1,4 @@
-import {DOMParser,Element} from './xml.mjs?v=35s2';
+import {DOMParser,Element} from './xml.mjs?v=35s3';
 const svgNS='http://www.w3.org/2000/svg',xlinkNS='http://www.w3.org/1999/xlink';
 const svg=(w,h,body)=>'<svg xmlns="'+svgNS+'" xmlns:xlink="'+xlinkNS+'" width="'+w+'" height="'+h+'">'+body+'</svg>';
 class XMLSerializer{serializeToString(n){return n.toString()}}
