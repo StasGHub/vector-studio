@@ -1,0 +1,330 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Vector Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#202733;background:#f5f6f8;font:14px "Segoe UI",Arial,sans-serif;--accent:#186448;--line:#e2e6eb}button,input,select{font:inherit;color:inherit}button,select,input[type=checkbox]{cursor:pointer}button,select,input[type=number]{background:white;border:1px solid #d9dfe4;border-radius:8px;height:36px;padding:0 11px}button{font-weight:550}button:hover{background:#f1f6f4}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #34a477}header,.row,.tools,footer,.brand,.action{display:flex;align-items:center;gap:10px}header,.row,.tools,footer{justify-content:space-between}header{height:70px;padding:0 26px;border-bottom:1px solid var(--line);background:white}.brand{font-size:21px;font-weight:700;letter-spacing:-.7px}.brand small{font-size:11px;letter-spacing:0;font-weight:600;background:#eef3f1;padding:4px 6px;color:#49705e;border-radius:5px}.primary{background:var(--accent);border:none;color:white;display:flex;align-items:center;gap:9px;height:40px;padding:0 18px}.primary:hover{background:#0c5139}
+main{display:grid;grid-template-columns:310px 1fr;height:calc(100vh - 70px)}aside{overflow:auto;background:white;border-right:1px solid var(--line);padding:0 21px 16px}section{border-bottom:1px solid var(--line);padding:14px 0}section:last-child{border:0}h2{font-size:15px;margin:0;font-weight:650}label{display:flex;gap:9px;align-items:center}input{accent-color:var(--accent);margin:0}input[type=checkbox]{width:16px;height:16px}input[type=number]{width:76px;padding:0 6px;text-align:center}select{width:100%;margin-top:9px}#regions{margin:10px 0}#regions label{padding:6px 4px;cursor:pointer;border-radius:6px}#regions label:hover{background:#f1f6f4}#regions small{margin-left:auto;font-size:13px;color:#75808b}small,.muted,footer,#help{font-size:12px;color:#687380;line-height:1.45}.link{border:0;padding:0;height:24px;color:var(--accent);font-size:13px}.opt{margin-top:11px;font-size:13px}.num{margin-top:11px}.num input{height:32px}#help{margin:8px 0 0}article{min-width:0;display:grid;grid-template-rows:64px 1fr 44px;padding:0 24px;min-height:0}.tools h2{font-size:17px}.tools button{height:32px}.tools .action{gap:5px}#zoom{font-size:13px;min-width:48px;text-align:center}.stage{overflow:auto;background-color:#e7ebef;background-image:radial-gradient(#cdd4dc .85px,transparent 1px);background-size:14px 14px;border:1px solid #dce1e6;border-radius:12px;position:relative}#holder{display:grid;place-items:center;min-height:100%;min-width:100%;padding:22px;width:max-content}#sheet{position:relative;background:#f6f7f9;box-shadow:0 3px 16px #22324118;overflow:hidden}#sheet img{position:absolute;display:block}#empty{position:absolute;inset:40% 0 auto;text-align:center}#notice{position:fixed;bottom:30px;left:50%;background:#192f27;color:white;padding:13px 20px;border-radius:10px;transform:translateX(-50%)}[hidden]{display:none!important}footer{gap:6px;flex-wrap:wrap}#back{height:30px;width:auto;margin:0;font-size:12px}.stack{display:grid;gap:3px}.tools .stack span{font-size:12px;color:#63707f}#sort{margin:0;width:auto;height:32px;font-size:13px}
+@media(max-width:900px){main{grid-template-columns:270px 1fr}aside{padding:0 14px}article{padding:0 12px}.tools h2{font-size:14px}.tools .action{gap:2px}.tools button{padding:0 7px}#back{max-width:108px}}
+@media(max-width:700px){header{height:58px;padding:0 12px}.brand{font-size:17px}.brand small,#reset{display:none}main{display:flex;flex-direction:column;height:auto}article{height:50vh;order:-1;position:sticky;top:0;background:#f5f6f8;z-index:2;grid-template-rows:52px 1fr 38px}aside{overflow:visible}.tools .stack span{display:none}footer{font-size:11px}#regions{display:grid;grid-template-columns:1fr 1fr;gap:4px}#regions label{font-size:12px;gap:4px}.primary{padding:0 11px}.tools h2{font-size:13px}}
+details{font-size:12px;color:#35634f;margin-top:7px;line-height:1.55}summary{cursor:pointer;font-weight:600}dialog{border:0;border-radius:15px;padding:26px;max-width:min(420px,91vw);color:#24332c;line-height:1.6}dialog::backdrop{background:#11223755}#message{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:540px){.brand{font-size:14px;gap:3px}.brand svg{width:19px}header button{font-size:12px;padding:0 6px}.primary svg{display:none}.action{gap:4px}}#shapes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-top:10px}#shapes button{display:grid;place-items:center;color:#66747e;border-color:#e2e7e9;padding:0;height:39px}#shapes button[aria-pressed=true]{background:#e9f6ef;color:#146647;border-color:#298365;box-shadow:inset 0 0 0 1px #298365}#shapeName{font-size:13px;font-weight:600;color:#176247;margin:9px 0 4px}#radius{width:62px;height:30px}#units{width:58px;height:30px;padding:0 5px;margin:0}#slider{width:100%;margin-top:10px}#cornerBox{margin:10px 0}#corners{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#corners label{display:grid;gap:4px;font-size:12px}#corners input{height:30px;width:100%}#controls select:disabled{opacity:.56}.shapeBox{font-size:13px}#controls{scrollbar-width:thin}#qa{width:850px;max-width:94vw;max-height:88vh;overflow:auto;padding:22px}#qaGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;margin:14px 0}#qaGrid div{cursor:pointer;border-radius:8px;padding:8px;background:#eff7f2;color:#166340;font-size:12px}#qaGrid [aria-pressed="true"]{outline:2px solid #166340}#qaGrid .warn{background:#fff4e0;color:#854809}#qaGrid b{font-size:16px;margin-right:4px}#qaGrid small{display:block;font-size:11px}#qa table{width:100%;border-collapse:collapse;font-size:13px}#qa td,#qa th{text-align:left;vertical-align:top;padding:8px;border-bottom:1px solid var(--line)}#qa th{position:sticky;top:0;background:white}#qa td:first-child{font-weight:600;width:22%}#qa form{position:sticky;bottom:-22px;display:flex;justify-content:flex-end;gap:10px;background:white;padding:12px 0}#opt9{display:grid;gap:6px;margin:10px 0}#audit9{width:100%;margin-top:8px;color:#155f44;background:#edf6f0}
+.design11>label:not(.opt,.row),.design11 details>label:not(.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}.design11 input[type=color]{width:55px;height:28px;background:none;padding:0;border:0;cursor:pointer}.design11 .row{margin-top:8px}.design11>.row:first-child{margin-top:0}.design11 details{font-size:14px;margin-top:12px}.swatch11{display:flex;gap:7px;margin:10px 0 14px}.swatch11 button{width:25px;height:25px;border-radius:50%;border:1px solid #bbc8ca;padding:0}.swatch11 button:hover{outline:2px solid #157051;outline-offset:1px}.hint11{font-size:12px;background:#eef6f2;color:#175438;padding:9px 11px;border-radius:8px;margin-top:10px;line-height:1.5}.insets11{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:9px 0;font-size:12px}.insets11 input[type=number]{display:block;width:100%;margin-top:4px}#contrast11{width:100%;margin-top:10px;font-size:13px}.design11 select{width:100%}#dimensions11 input{width:38%}
+</style>
+<header><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32"><path fill="#186448" d="M3 3h25l-5 8 5 8H6v11H3z"/><path fill="#81cfac" d="M6 11h17l5 8H6z"/></svg>Vector Studio <small>34.1</small></div><div class="action"><details id="exportMenu"><summary>Экспорт</summary><div id="exportList"></div></details><button id="wmOpen">Wikimedia</button><button id="open12" title="Пакетная генерация">Пакет</button><button id="reset">Сбросить</button><button id="compactEPS" title="EPS 10 без превью, исходный артборд, отчёт по цели 40 МБ">Компактный EPS 10</button><button id="eps">EPS 10</button><button id="save"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>SVG</button><button id="open13" class="primary">Экспорт</button></div></header>
+<main><aside id="controls">
+<section id="sets14">
+<style>
+#sets14 select,#sets14 button.main14{width:100%;margin-top:9px}
+#sets14 .opt{margin-top:8px;font-size:13px}
+#detail14{font-size:12px;line-height:1.45;color:#516477;margin-top:8px}
+#collect14{width:min(970px,96vw);max-width:96vw;padding:0;border:0;border-radius:17px;color:#172a2c;overflow:hidden}
+#collect14::backdrop{background:#0d233777}
+#collect14 .pad14{padding:17px 22px;border-bottom:1px solid #dae4e3}
+#collect14 .row14{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#collect14 h2{font-size:19px;letter-spacing:-.4px}
+#collect14 button{height:34px;font-size:13px;padding:0 12px}
+#collect14 .push14{margin-left:auto}
+#collect14 input[type=search],#collect14 select{height:36px;width:190px;max-width:100%;border:1px solid #cbd6db;border-radius:8px;font:14px inherit;padding:0 10px;margin:0}
+#collect14 input[type=search]{flex:1;min-width:170px}
+#grid14{height:min(49vh,500px);overflow:auto;background:#f3f6f8;padding:12px 18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));align-content:start;gap:7px}
+#grid14 label{display:flex;gap:9px;align-items:center;border:1px solid #dde5e7;background:white;border-radius:9px;min-height:64px;cursor:pointer;padding:7px 10px;font-size:13px;overflow-wrap:anywhere}
+#grid14 label:has(:checked){border-color:#45977d;background:#edfaf4}
+#grid14 img{width:40px;height:31px;object-fit:contain;flex-shrink:0}
+#grid14 small{display:block;margin-top:3px;color:#546875;font-size:11px}
+#collect14 input[type=checkbox]{accent-color:#186448;flex-shrink:0}
+#collect14 .note14{font-size:12px;color:#546875}
+#collect14 .foot14{padding:14px 22px}
+#collect14 .link{padding:0 4px}
+@media(max-width:680px){#collect14{max-height:92vh;overflow:auto}#grid14{height:36vh}}
+</style>
+<div class="row"><h2>Коллекция</h2><button class="link" id="manage14">Выбрать флаги</button></div>
+<select id="set14" aria-label="Коллекция"></select>
+<button id="openImport" class="main14" type="button">Открыть SVG / ZIP с компьютера</button><input hidden multiple type="file" id="importFile" accept=".svg,.zip,.vsset"><div role="status" id="importStatus"></div><div id="detail14"></div>
+<label class="opt"><input type="checkbox" id="dedup14">Убрать повторы рисунков</label>
+<label class="opt"><input type="checkbox" id="nohist14">Исключить исторические</label>
+<label class="opt"><input type="checkbox" id="nospecial14">Исключить спорные статусы</label>
+</section>
+<section><div class="row"><h2>Континенты</h2><button class="link" id="all">Весь мир</button></div><div id="regions"></div>
+<label class="opt"><input type="checkbox" id="territory">Включить территории</label>
+<label class="opt"><input type="checkbox" id="alt">Второй флаг Афганистана</label></section>
+<section class="design11">
+<div class="row"><h2>Артборд</h2><button class="link" type="button" id="resetBoard">Сбросить</button></div>
+<label for="theme11">Готовый шаблон</label>
+<select id="theme11"><option value="">Свои настройки</option><option value="classic">Атлас · прозрачный</option><option value="paper">Каталог · белый</option><option value="navy">Ночной · тёмный</option><option value="sand">Постер · песочный</option><option value="mint">Карточки · мятный</option><option value="mono">Минимализм · серый</option></select>
+<label for="board11">Формат листа</label>
+<select id="board11">
+<option value="free">По содержимому</option><option value="1:1">Квадрат · 1:1</option>
+<optgroup label="Горизонтальный"><option>16:9</option><option>3:2</option><option>4:3</option></optgroup>
+<optgroup label="Вертикальный"><option>4:5</option><option>2:3</option><option>9:16</option></optgroup>
+<option value="px">Точный размер, px</option></select>
+<div class="row num" id="dimensions11" hidden><input type="number" id="width11" min="64" max="50000" value="6000" aria-label="Ширина листа">×<input type="number" id="height11" min="64" max="50000" value="4000" aria-label="Высота листа"><button type="button" class="link" id="swap11" title="Поменять ширину и высоту" aria-label="Поменять ширину и высоту">⇄</button></div>
+<div class="row"><label class="opt"><input type="checkbox" id="paint11"> Фон в файле</label><input type="color" id="bg11" value="#ffffff" aria-label="Цвет фона листа"></div>
+<div class="swatch11" id="colors11"></div>
+<label class="opt"><input type="checkbox" id="optimize11"> Автоподбор колонок</label>
+<label class="opt"><input type="checkbox" id="center11"> Центрировать неполные ряды</label>
+<label for="anchor11">Положение сетки</label>
+<select id="anchor11"><option value="11">По центру</option><option value="00">Сверху слева</option><option value="10">Сверху по центру</option><option value="20">Сверху справа</option><option value="01">По левому краю</option><option value="21">По правому краю</option><option value="02">Снизу слева</option><option value="12">Снизу по центру</option><option value="22">Снизу справа</option></select>
+<label class="row num">Поля листа, px<input type="number" id="margin" min="0" max="10000" value="64"></label>
+<label class="opt"><input type="checkbox" id="separate11"> Задать каждое поле</label>
+<div class="insets11" id="edges11" hidden></div>
+<div class="hint11" id="summary11" aria-live="polite"></div>
+<details><summary>Шрифты, размеры и цвета</summary>
+<label for="font11">Подписи</label><select id="font11"></select>
+<label class="row num">Размер подписей, %<input id="size11" type="number" min="50" max="200" value="100"></label>
+<label class="row">Страны<input type="color" id="names11" value="#18272a"></label>
+<label class="row">Коды стран<input type="color" id="codes11" value="#596974"></label>
+<label for="headFont11">Заголовки</label><select id="headFont11"></select>
+<label class="row num">Размер заголовков, %<input id="headSize11" type="number" min="50" max="200" value="100"></label>
+<label class="row">Заголовки<input type="color" id="heads11" value="#184b44"></label>
+<label class="row">Количество флагов<input type="color" id="nums11" value="#657973"></label>
+<label class="row">Разделители<input type="color" id="rules11" value="#bccfc9"></label>
+<button id="contrast11" type="button">Подобрать цвета под фон</button>
+</details></section>
+<section><h2>Группировка по континентам</h2>
+<select id="layout" aria-label="Вариант оформления">
+<option value="1">1 · Заголовки слева</option>
+<option value="2" selected>2 · Линия и количество</option>
+<option value="3">3 · Общий заголовок</option>
+<option value="4">4 · Блоки в две колонки</option>
+</select>
+<label class="opt"><input id="titles" type="checkbox" checked>Заголовки</label>
+<label class="opt"><input id="lines" type="checkbox" checked>Разделительные линии</label>
+<label class="opt"><input id="counts" type="checkbox" checked>Количество флагов</label>
+</section>
+<section id="drawPanel"><h2>Карандаш и неон</h2><label>Эффект <select id="drawMode"><option value="off">Выключен</option><option value="neon">Неон</option></select></label><div id="drawSettings"><label>Интенсивность эффекта <output>85</output><input id="drawPower" aria-label="Интенсивность эффекта" type="range" min="0" max="100" value="85" oninput="this.previousElementSibling.value=this.value"></label><div id="drawPencil"><label>Плотность штрихов <output>55</output><input id="drawDensity" aria-label="Плотность штрихов" type="range" min="0" max="100" value="55" oninput="this.previousElementSibling.value=this.value"></label><label>Наклон штрихов, ° <output>145</output><input id="drawAngle" aria-label="Наклон штрихов, °" type="range" min="0" max="180" value="145" oninput="this.previousElementSibling.value=this.value"></label><label>Сохранение цвета <output>22</output><input id="drawColour" aria-label="Сохранение цвета" type="range" min="0" max="100" value="22" oninput="this.previousElementSibling.value=this.value"></label></div><div id="drawNeon"><label>Цвет свечения <input type="color" id="drawTint" value="#24dfff"></label><label>Толщина контура <output>45</output><input id="drawWidth" aria-label="Толщина контура" type="range" min="0" max="100" value="45" oninput="this.previousElementSibling.value=this.value"></label><label>Радиус свечения <output>50</output><input id="drawHalo" aria-label="Радиус свечения" type="range" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label></div></div></section><section id="glassPanel" hidden inert><div class="row"><h2>Стекло</h2><label><input id="glassOn" type="checkbox">Включить</label></div><label>Форма <select id="glassForm"><option value="icon">Иконка iOS</option><option value="keep">Сохранить форму</option></select></label><label>Интенсивность <output>70</output><input aria-label="Интенсивность" type="range" id="glassPower" min="0" max="100" value="70" oninput="this.previousElementSibling.value=this.value"></label><details><summary>Настройки стекла</summary><label>Ширина кромки <output>50</output><input aria-label="Ширина кромки" type="range" id="glassRim" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label><label>Яркость блика <output>78</output><input aria-label="Яркость блика" type="range" id="glassLight" min="0" max="100" value="78" oninput="this.previousElementSibling.value=this.value"></label><label>Направление света, ° <output>235</output><input aria-label="Направление света, °" type="range" id="glassAngle" min="0" max="360" value="235" oninput="this.previousElementSibling.value=this.value"></label><label>Преломление <output>50</output><input aria-label="Преломление" type="range" id="glassBend" min="0" max="100" value="50" oninput="this.previousElementSibling.value=this.value"></label><label>Скругление иконки, % <output>24</output><input aria-label="Скругление иконки, %" type="range" id="glassRadius" min="0" max="50" value="24" oninput="this.previousElementSibling.value=this.value"></label></details></section><section><div class="row"><h2>Подписи</h2><label><input type="checkbox" id="labels" checked>Показывать</label></div>
+<select id="variant" aria-label="Вариант подписи">
+<option value="A">A · Название</option>
+<option value="B">B · Код страны</option>
+<option value="C">C · Название и код в строку</option>
+<option value="D" selected>D · Название, код снизу</option>
+<option value="E">E · Код в плашке и название</option>
+<option value="F">F · Название и оба кода</option>
+</select><div class="muted" id="hint" style="margin-top:7px">Английский · Inter · Текст в кривых</div></section>
+<section>
+<div class="row"><h2>Стилизация</h2><button class="link" id="resetLook" type="button">Убрать</button></div><div class="row" style="margin:12px 0 5px"><label for="tone">Цветовой стиль</label><strong id="tonePct"></strong></div>
+<select id="tone" aria-label="Цветовой стиль"></select>
+<input id="toneLevel" aria-label="Цветовой стиль, интенсивность" type="range" min="0" max="100" step="1" value="100" style="width:100%;margin:9px 0 3px;accent-color:#186448"><div class="row" style="margin:12px 0 5px"><label for="finish">Оформление</label><strong id="finishPct"></strong></div>
+<select id="finish" aria-label="Оформление"></select>
+<input id="finishLevel" aria-label="Оформление, интенсивность" type="range" min="0" max="100" step="1" value="100" style="width:100%;margin:9px 0 3px;accent-color:#186448"><div id="lookNote" class="muted" style="margin-top:6px;line-height:1.5"></div></section><section><h2>Проверка и очистка вектора</h2>
+<p>При экспорте обтравки вырезаются, одноцветные детали объединяются.</p><input id="clean" type="checkbox" checked hidden>
+<div class="muted" style="margin-top:7px;line-height:1.5">Обрезать по контуру, объединить одноцветные заливки и убрать лишние точки.</div>
+<label id="maskExportRow" hidden>Потёртость при экспорте<select id="maskExport"><option value="cut">Вырезать маску в контурах · медленно</option></select></label><div id="maskKeepHint" class="muted" hidden>Группы сохраняются как в предпросмотре. Для удаления масок и очистки контуров выбери вырезание.</div><div id="opt9"><label><input type="checkbox" checked id="outline9"> Обводки в заливки</label><div class="muted">На сложных гербах число точек может вырасти.</div>
+<label><input type="checkbox" checked id="close9"> Замкнуть контуры заливок</label>
+<label><input type="checkbox" checked id="duplicates9"> Удалить точные дубли</label></div>
+<div class="muted">Пустые, скрытые объекты и одиночные точки удаляются при очистке.</div>
+<button id="audit9" type="button">Проверить вектор</button>
+<div id="report" role="status" style="color:#176246;font-size:13px;line-height:1.5;margin-top:6px"></div>
+</section><section>
+<div class="row"><h2>Деформация</h2><button class="link" id="undoEffect" type="button">Убрать</button></div>
+<select id="effect" aria-label="Деформация"></select>
+<div id="effectOptions" hidden>
+<div class="row" style="margin-top:12px"><label for="amount">Интенсивность</label><strong id="ampRead">60%</strong></div>
+<input id="amount" type="range" min="0" max="100" step="1" value="60" style="width:100%;margin:10px 0 0">
+<label class="opt"><input type="checkbox" id="reverse">Обратное направление</label>
+<div class="muted" style="margin-top:8px">0% возвращает исходную форму. Подписи остаются ровными.</div></div>
+</section>
+<section id="brushBox">
+<style>
+#brushBox button{font-size:12px;padding:0 9px;height:31px}
+#brushBox .pair{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+#brushBox label{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:9px}
+#brushBox .ctl{display:grid;grid-template-columns:107px minmax(55px,1fr) 45px;gap:5px}
+#brushBox input[type=range]{width:100%;accent-color:#17684d}#brushBox output{text-align:right;font-variant-numeric:tabular-nums;font-size:12px}
+#brushBox select{margin-top:9px;width:100%}
+#brushBox .brief{font-size:12px;line-height:1.45;color:#426059;overflow-wrap:anywhere;margin:7px 0}
+#brushBox .pair button{flex:1;white-space:nowrap}
+#compare135{display:flex;gap:6px}#compare135 div{flex:1;text-align:center;color:#59716c;font-size:11px}
+#compare135 svg{display:block;width:100%;height:67px;background:#eff4f2;border-radius:7px;margin-bottom:3px}
+#brushBox summary{font-size:13px}#brushBox #problem135{color:#98491b}
+#brushBox input[type=number]{width:60px;height:28px;padding:2px}
+</style>
+<div class="row"><h2>Мои маски</h2><button class="link" type="button" id="off135">Отключить</button></div>
+<div class="pair"><button class="primary" id="upload135">+ Загрузить SVG</button><button id="demo135">Пример кисти</button></div>
+<input hidden type="file" multiple id="file135" accept=".svg,image/svg+xml">
+<select id="mask135" aria-label="Применить маску"><option value="">Без маски</option></select>
+<div id="problem135" role="status" class="brief"></div>
+<div id="config135" hidden>
+<div id="compare135"></div><div class="brief" id="facts135"></div>
+<div class="pair"><button id="rename135">Переименовать</button><button id="delete135">Удалить</button></div>
+<label>Заливка<select id="mode135"><option value="ink">Все цвета</option><option value="black">Чёрный силуэт</option><option value="white">Белый силуэт</option></select></label>
+<select id="fit135" aria-label="Вписывание маски"><option value="stretch">Растянуть на флаг</option><option value="contain">Вписать целиком</option><option value="cover">Заполнить с обрезкой</option></select>
+<details open><summary>Положение и масштаб</summary><div id="place135"></div>
+<label><input type="checkbox" id="flipX135"> Отразить по горизонтали</label>
+<label><input type="checkbox" id="flipY135"> Отразить по вертикали</label>
+<label><input type="checkbox" id="inverse135"> Инвертировать маску</label>
+<button class="link" id="zero135">Сбросить положение</button></details>
+<details open><summary>Оптимизация кисти</summary>
+<select id="quality135" aria-label="Качество маски"><option value="exact">Original · без упрощения</option><option value="high" selected>High Quality · бережно</option><option value="medium">Balanced · баланс</option><option value="low">Lightweight · компактно</option><option value="manual">Свои настройки</option></select>
+<div id="tune135"></div>
+<label><input type="checkbox" id="holes135" checked> Сохранить отверстия</label>
+<label><input type="checkbox" id="guard135" checked> Защита деталей гербов</label>
+<label><input type="checkbox" id="merge135" checked> Объединять одноцветные заливки</label>
+<label><input type="checkbox" id="compound135" checked> Составные контуры</label>
+<div class="brief">Для обрезки без масок включи «Очистка при экспорте». Защита усиливает проверку мелких деталей. Ползунки меняют только кисть.</div></details>
+<button id="estimate135" style="width:100%">Оценить сложность листа</button>
+<div id="cost135" role="status" class="brief"></div>
+</div>
+<details><summary>Библиотека масок</summary><div class="pair"><button id="pack135">Экспорт JSON</button><button id="load135">Импорт JSON</button></div>
+<input hidden type="file" id="json135" accept=".json"><div class="brief" id="storage135"></div>
+<div class="brief">Загружай замкнутые заливки SVG. В Illustrator раскрой кисти и обводки, разбери эффекты. Перед переездом на другую версию сохрани библиотеку в JSON.</div></details>
+</section>
+<section class="shapeBox">
+<div class="row"><h2>Форма флага</h2><button class="link" type="button" id="plain">Сбросить</button></div>
+<input type="hidden" id="shape" value="rect">
+<div id="shapes" role="group" aria-label="Выбор формы"></div>
+<div id="shapeName" aria-live="polite"></div>
+<div id="cornerBox">
+<div class="row"><label for="radius">Радиус углов</label><div class="action"><input type="number" id="radius" value="18" min="0" max="50"><select id="units" aria-label="Единицы радиуса"><option value="pct">%</option><option value="px">px</option></select></div></div>
+<input type="range" min="0" max="50" id="slider" value="18" aria-label="Радиус углов">
+<label class="opt"><input type="checkbox" id="linked" checked>Все углы одинаковые</label>
+<div id="corners" hidden></div>
+<label class="opt"><input type="checkbox" id="smooth">Плавное скругление</label>
+</div>
+<div class="muted" id="shapeHelp"></div>
+</section>
+<section><h2>Пропорции флагов</h2>
+<select id="ratio" aria-label="Пропорции"><option value="0">Оригинальные</option><option>3:2</option><option>2:1</option><option>4:3</option><option>5:3</option><option>16:9</option><option>1:1</option><option value="custom">Свои пропорции</option></select>
+<div id="custom" class="row num" hidden><input type="number" id="rw" min="1" max="100" value="3" aria-label="Ширина">×<input type="number" id="rh" min="1" max="100" value="2" aria-label="Высота"></div>
+<select id="mode" aria-label="Адаптация" hidden><option value="smart">Умная адаптация</option><option value="contain">Вписать целиком</option><option value="cover">Обрезать по центру</option><option value="stretch">Растянуть</option></select>
+<p id="help"></p><details id="info" hidden><summary id="stat"></summary><span id="exceptions"></span></details></section>
+<section><h2>Сетка</h2>
+<label class="row num">Колонки<span id="liveCols11" hidden></span><input type="number" id="cols" min="1" max="50" value="7"></label>
+<label class="row num">Высота флага, px<input type="number" id="height" min="20" max="3000" value="360"></label>
+<label class="row num">Интервал, px<input type="number" id="gap" min="0" max="2000" value="48"></label>
+
+<label class="row num">Порядок<select id="sort"><option value="alpha">По алфавиту</option><option value="code">По коду</option></select></label>
+<label class="opt"><input id="align" type="checkbox">Равные ячейки</label>
+<p class="muted">В варианте 4 число колонок делится между двумя блоками с округлением вверх. В равных ячейках интервал измеряется между ячейками.</p>
+</section></aside>
+<article><div class="tools"><div class="stack"><h2 id="title">Европа</h2><span id="count"></span></div><div class="action"><button id="minus" aria-label="Уменьшить">−</button><span id="zoom"></span><button id="plus" aria-label="Увеличить">+</button><button id="fit">Вписать</button></div></div>
+<div class="stage" id="stage"><div id="holder"><div id="sheet"></div></div><div id="empty" hidden>Нет выбранных флагов. Проверь коллекцию, фильтры и континенты.</div></div>
+<footer><span id="size"></span><span role="status" id="paintStatus"></span><select title="Фон только для просмотра" id="back" aria-label="Фон предпросмотра"><option value="#f6f7f9">Светлый фон</option><option value="#303944">Тёмный фон</option><option value="#ffffff">Белый фон</option></select></footer></article></main>
+<div id="notice" role="status" hidden></div>
+<dialog id="qa"><h2 id="qaTitle"></h2><div id="qaMeta"></div><div id="qaGrid"></div>
+<p class="muted">Числа на карточках показывают, что осталось. Выберите карточку, чтобы отфильтровать строки. Градиенты и прозрачность требуют просмотра. Границы рассчитаны до отсечения масками, для обводок оценены по толщине. Дубли ищутся внутри одной группы. Щадящий режим сохраняет сложные детали при расхождении с превью.</p>
+<div id="qaFilter" class="muted"></div><table><thead><tr><th>Раздел</th><th>Исправлено</th><th>Проверить</th></tr></thead><tbody id="qaRows"></tbody></table>
+<form method="dialog"><button type="button" id="csv9">Скачать CSV</button><button class="primary">Закрыть</button></form></dialog>
+<dialog id="collect14">
+<div class="pad14">
+<div class="row14"><h2>Моя коллекция</h2><span id="picked14" class="note14"></span><button id="cancel14" class="push14">Закрыть</button></div>
+<div class="row14" style="margin-top:14px"><input type="search" placeholder="Страна, регион или код" id="search14"><select id="filter14" aria-label="Категория"></select><select id="area14" aria-label="Континент"></select></div>
+<div class="row14" style="margin-top:8px"><button class="link" id="take14">Выбрать найденные</button><button class="link" id="drop14">Снять найденные</button><label class="note14"><input id="only14" type="checkbox"> Только выбранные</label><button class="push14" id="clear14">Очистить всё</button></div>
+</div>
+<div id="grid14"></div>
+<div class="foot14">
+<div class="row14"><select id="saved14" aria-label="Мои наборы"></select><button id="new14">Сохранить как…</button><button id="update14">Обновить</button><button id="rename14">Переименовать</button><button id="del14">Удалить</button></div>
+<div class="row14" style="margin-top:9px"><button id="out14" class="link">Экспорт JSON</button><button id="in14" class="link">Импорт JSON</button><input id="json14" type="file" accept=".json" hidden><span class="note14" id="msg14"></span><button class="primary push14" id="apply14">На артборд</button></div>
+</div></dialog>
+<dialog id="stock13" aria-labelledby="stockTitle">
+<style>
+#stock13{width:min(795px,95vw);max-width:95vw;padding:0;font-size:14px;line-height:1.45;max-height:94vh;color:#1b3035}
+#stock13 .box13{padding:19px 22px}#stock13 h2{font-size:20px;margin:0}
+#stock13 .grid13{display:grid;grid-template-columns:1.12fr 1fr;gap:22px;margin:15px 0}
+#stock13 .preview13{padding:15px;border-radius:12px;background:#f0f5f4;display:flex;flex-direction:column;gap:8px;min-width:0}
+#stock13 .label13{font-size:12px;font-weight:650;color:#43585c;display:block;margin:12px 0 5px}
+#stock13 select,#stock13 input[type=text]{width:100%;min-width:0;margin:0;border-radius:8px;border:1px solid #cad8d5;background:white;height:36px;padding:0 9px}
+#stock13 label{display:flex;align-items:center;gap:6px;font-size:13px;margin:7px 0}
+#stock13 .formats13{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#stock13 .formats13 label{padding:9px;border:1px solid #dce5e2;border-radius:8px;margin:0;cursor:pointer;font-weight:600}
+#stock13 .formats13 label:has(:checked){background:#e9f6ef;color:#105d43;border-color:#8eb9a5}
+#stock13 .row{gap:9px}#stock13 input[type=range]{min-width:50px;width:100%;accent-color:#126749}#stock13 input[type=color]{width:55px;height:28px;padding:0;border:0}#stock13 .small13{color:#516668;font-size:12px;overflow-wrap:anywhere}
+#stock13 #proof13{width:100%;height:210px;object-fit:contain;background:repeating-conic-gradient(#e4e9e9 0 25%,white 0 50%) 0/14px 14px;display:block}
+#stock13 #output13{overflow-wrap:anywhere;white-space:pre-line;font-size:13px;padding:10px 0}
+#stock13 #metrics13{font-size:17px;font-weight:700}#stock13 #warn13{color:#8c5017;font-size:13px}
+#stock13 .foot13{border-top:1px solid #e2e8e7;display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:15px;flex-wrap:wrap}
+#stock13 #again13{margin-right:auto;color:#126649;font-weight:bold}
+@media(max-width:850px){header .brand small,header #reset{display:none}header button{padding:0 8px;font-size:12px}}
+@media(max-width:650px){#stock13 .grid13{grid-template-columns:1fr}#stock13 #proof13{height:145px}header #eps,header #save{display:none}#open12{font-size:0}#open12::after{content:'Пакет';font-size:12px}#stock13 .box13{padding:14px}}
+</style>
+<div class="box13"><div class="row"><h2 id="stockTitle">Экспорт для стоков</h2><button id="close13" class="link">Закрыть</button></div>
+<div class="grid13"><div id="settings13">
+<div class="row"><label for="profile13" class="label13">Профиль</label><button id="remember13" class="link">Сохранить профиль</button></div>
+<select id="profile13"><option value="universal">Универсальный · 20 Мп</option><option value="adobe">Adobe Stock · вектор</option><option value="shutter">Shutterstock · EPS и JPG</option><option value="jpeg">Иллюстрация · JPG</option><option value="png">Прозрачный PNG</option><option value="editor">Исходный размер</option><option value="user" disabled>Мой профиль</option></select>
+<span class="label13">Форматы</span>
+<div class="formats13"><label><input id="svg13" type="checkbox"> SVG</label><label><input id="eps13" type="checkbox"> EPS 10</label><label><input id="jpg13" type="checkbox"> JPG</label><label><input id="png13" type="checkbox"> PNG</label></div>
+<label class="label13" for="scale13">Размер всех форматов</label>
+<div class="row"><select id="scale13"><option value="mp">Мегапиксели</option><option value="px">Длинная сторона, px</option><option value="original">Размер макета</option></select><input id="value13" type="number" min="1" max="100" value="20" aria-label="Размер экспорта"></div>
+<label><input id="trim13" type="checkbox"> Подогнать артборд по рисунку</label>
+<label id="padrow13" class="row">Поле с каждой стороны, %<input type="number" id="pad13" min="0" max="30" value="2"></label>
+<label id="qrow13" class="row"><span style="white-space:nowrap">Качество JPG</span><input type="range" min="70" max="100" value="98" id="q13"><b id="qval13"></b></label>
+<label id="matteRow13" class="row">Фон JPG при прозрачности<input id="matte13" type="color" value="#ffffff"></label>
+<label id="alphaRow13"><input type="checkbox" id="alpha13" checked> PNG без фона артборда</label>
+<label id="compactRow13"><input type="checkbox" id="compact13"> Компактный EPS 10 · цель 40 МБ</label><small id="compactHint13">Исходный артборд для всего комплекта. EPS свыше 40 МБ автоматически сжимается без потерь. Итоговый вес показывается после сохранения.</small><label id="directRow13"><input type="checkbox" id="direct13"> Запустить Illustrator автоматически</label>
+</div>
+<div class="preview13"><img id="proof13" alt="Вид листа при экспорте"><div id="metrics13"></div><div id="bounds13" class="small13"></div>
+<div id="warn13"></div><div id="explain13" class="small13"></div><div id="epsHint13" class="small13"></div>
+<div id="nameRow13"><label for="stem13" class="label13">Общее имя файлов</label><input id="stem13" type="text" maxlength="126" placeholder="По параметрам макета"></div>
+</div></div>
+<div id="output13" role="status"></div><div class="foot13"><a id="again13" hidden>Скачать ещё раз</a><button id="run13" class="primary">Скачать комплект</button></div>
+</div>
+</dialog>
+<dialog id="batch12" aria-labelledby="title12">
+<style>
+#batch12{width:min(930px,96vw);max-width:96vw;max-height:94vh;padding:0;overflow:hidden;line-height:1.4;font-size:14px;color:#172f33;background:#f7f8fa}#batch12 .layout12{display:flex;flex-direction:column;max-height:93vh}#batch12 .head12,#batch12 .foot12{background:white;display:flex;justify-content:space-between;align-items:center;padding:17px 22px;gap:10px;flex-wrap:wrap}#batch12 .head12{border-bottom:1px solid #dce5e5}#batch12 h2{margin:0;font-size:20px}#batch12 .foot12{border-top:1px solid #dce5e5}#batch12 .body12{overflow:auto;padding:18px 20px}#batch12 .cols12{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:16px}#batch12 details,#batch12 .card12{margin:0 0 9px;background:white;border:1px solid #dfe6e5;border-radius:12px;overflow:hidden;color:#173332;font-size:14px}#batch12 summary{padding:13px 14px;cursor:pointer}#batch12 summary span{float:right;color:#147354;font-size:13px;font-weight:500}#batch12 .opts12{display:grid;grid-template-columns:1fr 1fr;padding:0 13px 12px;gap:6px 12px}#batch12 label{display:flex;align-items:center;gap:7px;cursor:pointer;padding:4px 0;margin:0;font-size:13px}#batch12 .opts12 label:has(input:checked){color:#126648;font-weight:600}#batch12 input{margin:0;accent-color:#17664a}#batch12 input[type=number]{width:70px;min-width:50px}#batch12 .card12{padding:14px}#batch12 .minor12{color:#54666d;font-size:12px;margin:5px 0;line-height:1.5}#batch12 select{width:100%;margin:6px 0 9px}#batch12 .level12{display:flex;gap:10px;padding:0 14px 12px;align-items:center;font-size:13px;flex-wrap:wrap}#batch12 a{color:#156847;font-weight:600}#batch12 progress{width:100%;height:12px;accent-color:#146848}#batch12 #running12{padding:14px;background:white;border-radius:12px}#batch12 #log12{max-height:200px;overflow:auto;overflow-wrap:anywhere;font-size:13px}#batch12 #log12 div{padding:6px;border-top:1px solid #e1e7e7}#batch12 #count12{font-size:24px;font-weight:700;color:#116749}#batch12 .list12{font-size:11px;overflow-wrap:anywhere;line-height:1.6;margin-top:6px}#batch12 #links12{display:grid;gap:8px;margin:10px 0}#batch12 #result12{font-weight:600;overflow-wrap:anywhere}#batch12 #work12{overflow-wrap:anywhere;color:#53656b}#batch12 .caps12{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#batch12 .card12 b{display:block;margin:0 0 5px}
+@media(max-width:730px){#batch12 .cols12{grid-template-columns:1fr}#batch12 .opts12{grid-template-columns:1fr}#batch12 .body12{padding:10px}#batch12 .foot12,#batch12 .head12{padding:10px}#batch12 button{font-size:12px;padding:0 9px}#open12{padding:4px 6px;font-size:12px}}
+@media(max-width:540px){header .brand small{display:none}#open12{font-size:0}#open12::after{content:"Пакет";font-size:12px}}
+</style>
+<div class="layout12">
+<div class="head12"><h2 id="title12">Пакетная генерация</h2><button id="close12" type="button">Закрыть</button></div>
+<div class="body12">
+<div id="options12" class="cols12">
+<div><div class="row" style="margin:0 0 10px"><b>Варианты коллекций</b><button type="button" id="initial12" class="link">Из текущего макета</button></div><div id="groups12"></div></div>
+<div>
+<div class="card12"><b>Состав серии</b>
+<select id="regionMode12" aria-label="Режим группировки"><option value="separate">Каждый континент отдельно</option><option value="joined">Выбранные на одном листе</option><option value="both">Отдельно и общий лист</option></select>
+<div id="math12" class="minor12"></div><div id="sample12" class="list12"></div>
+</div>
+<div class="card12"><b>Сохранение</b>
+<select id="target12" aria-label="Место сохранения"><option value="zip">Скачать ZIP</option><option value="folder">Записать в папку</option></select>
+<label><input type="checkbox" id="clean12"> Очистка вектора</label>
+<input hidden type="checkbox" id="jsx12" checked>
+<div id="formats12" style="font-size:13px;font-weight:600;margin:8px 0"></div>
+<button type="button" id="config12" style="width:100%">Форматы и профиль</button>
+<div class="minor12" id="formatNote12"></div>
+<div id="advice12" class="minor12"></div>
+</div>
+<div class="card12 minor12">Размер, интервалы, шрифты и прочие параметры берутся из редактора. Шаблоны заменяют своё оформление. Подписи и группировку можно переопределить отдельно. Проверь похожие варианты перед публикацией.</div>
+</div>
+</div>
+<div id="running12" hidden><div id="result12" role="status"></div><progress id="bar12" value="0" max="1"></progress><div id="work12"></div><div id="eta12" class="minor12"></div><img id="preview12" alt="Последний созданный лист" hidden style="width:100%;height:clamp(120px,31vh,320px);object-fit:contain;margin:12px 0;background:#eff3f5"><div id="links12"></div><div id="log12"></div></div>
+</div>
+<div class="foot12"><div id="count12"></div><div class="caps12"><button type="button" id="pause12" hidden>Пауза</button><button type="button" id="stop12" hidden>Остановить</button><button type="button" id="back12" hidden>К настройкам</button><button type="button" class="primary" id="start12">Создать коллекцию</button></div></div>
+</div></dialog>
+<dialog id="dialog"><h2>Illustrator EPS 10</h2><p id="message"></p><form method="dialog"><button class="primary">Закрыть</button></form></dialog><script defer src="assets/catalog.js?v=35s6-afa59a899c"></script><script defer src="assets/studio0.js?v=35s6-afa59a899c"></script><style>
+#commons15{width:min(990px,95vw);max-height:91vh;border:0;border-radius:16px;padding:22px;color:#202733}
+#commons15::backdrop{background:#18292388}
+#commons15 header,#commons15 footer,#commons15 .bar{position:static;display:flex;align-items:center;gap:10px;flex-wrap:wrap;height:auto;padding:8px 0;background:white}
+#commons15 header{justify-content:space-between}
+#commons15 h2{margin:0}#commons15 input[type=text]{min-width:200px;flex:1;padding:9px}
+#wmGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;overflow:auto;max-height:48vh}
+#wmGrid label{border:1px solid #dae1de;padding:8px;border-radius:8px;overflow-wrap:anywhere;font-size:12px}
+#wmGrid img{width:100%;height:64px;object-fit:contain;display:block}#wmGrid small{display:block;color:#576560}
+</style>
+<dialog id="commons15"><header><h2>Библиотека Wikimedia</h2><button id="wmClose">Закрыть</button></header>
+<div class="bar"><textarea id="wmCategory" rows="2" style="flex:1;min-width:220px" aria-label="Ссылки Wikimedia, по одной на строку">https://commons.wikimedia.org/wiki/Category:ISO_7010_safety_signs_(vector_drawings)</textarea><button id="wmScan">Сканировать</button><button id="wmStop" disabled>Отмена</button></div>
+<div class="bar"><span>Примеры</span> <button id="wmCardExample">Страница с картами</button> <button id="wmSearchExample">Поиск карт Commons</button></div><div class="bar"><input id="wmFind" type="text" placeholder="Поиск по имени, коду или лицензии"><button id="wmAll">Выбрать найденные</button><button id="wmNone">Снять выбор</button></div>
+<div class="bar"><label>Сортировка <select id="wmSort"><option value="name">По названию</option><option value="cards">Колода → масть → достоинство</option><option value="source">По источнику</option></select></label><select id="wmGroup" hidden aria-label="Группа"></select></div><p id="wmStatus" role="status">Вставь страницы Wikipedia, категории или ссылки MediaSearch Commons. Можно несколько, по одной на строку.</p><div id="wmGrid"></div>
+<footer><span id="wmCount">Выбрано 0</span><label>Колонки <input id="wmCols" type="number" min="1" max="24" value="6" style="width:64px"></label><button class="primary" id="wmUse" disabled>Открыть на листе</button><button id="wmSave" disabled>Скачать коллекцию ZIP</button></footer></dialog>
+<script defer src="assets/studio1.js?v=35s6-afa59a899c"></script><style>body{--line:#dce4e1;--accent:#185a47;background:#f4f7f5}
+body>header{height:60px;padding:0 22px}
+main{grid-template-columns:minmax(288px,335px) minmax(0,1fr);height:calc(100dvh - 60px)}
+#controls{padding:0 16px 20px;overscroll-behavior:contain}
+.studioTabs{position:sticky;top:0;z-index:2;display:flex;gap:3px;padding:10px 0;background:white;border-bottom:1px solid var(--line);margin-bottom:8px}
+.studioTabs button{flex:1;padding:0 5px;border:0;color:#51635d;font-size:13px;border-radius:8px}
+.studioTabs button[aria-selected=true]{color:#124d39;background:#e3f1e9}
+#controls [role=tabpanel]>section{padding:0;border-bottom:1px solid var(--line)}
+details.studioFold{margin:0;color:inherit;font-size:14px}
+.studioFold>summary,#exportMenu>summary{list-style:none;display:flex;align-items:center;justify-content:space-between}
+.studioFold>summary::-webkit-details-marker,#exportMenu>summary::-webkit-details-marker{display:none}
+.studioFold>summary{padding:12px 2px;min-height:44px;font-size:15px;color:#253e34}
+.studioFold>summary:after,#exportMenu>summary:after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:0 6px 4px 12px}
+.studioFold[open]>summary:after,#exportMenu[open]>summary:after{transform:rotate(225deg);margin-bottom:-3px}
+summary:focus-visible{outline:2px solid #22845e;outline-offset:-2px;border-radius:6px}
+.studioBody{padding:0 2px 14px}.studioBody>.row:empty{display:none}
+#sets14 .studioBody>.row{justify-content:flex-end}
+#controls #reset{display:block;margin:16px auto 0;font-size:13px}
+#exportMenu{position:relative;margin:0;z-index:8;font-size:14px}
+#exportMenu>summary{min-height:38px;background:var(--accent);color:white;padding:0 14px;border-radius:10px}
+#exportList{position:absolute;top:calc(100% + 6px);right:0;width:220px;padding:6px;background:white;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #17332826}
+#exportList button{width:100%;text-align:left;border:0;display:block;font-weight:500;height:40px}
+#controls .design11 .studioBody>label:not(.opt,.row){display:block;margin:12px 0 4px;color:#46575b;font-size:13px}
+@media(max-width:700px){body>header{height:50px;padding:0 12px}main{height:auto}article{height:42vh;height:42dvh;min-height:190px}.studioTabs{position:static}#controls{padding:0 12px 20px}.studioTabs button{min-height:42px}#exportMenu>summary{min-height:36px}.tools .stack{min-width:0}.tools h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tools .action{flex-shrink:0}}
+#objectShapes23{width:100%;margin:8px 0}#shapes23{width:min(760px,94vw);max-width:94vw;max-height:90dvh;padding:16px}#shapes23 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:6px;max-height:45dvh;overflow:auto;margin:10px 0}#shapes23 .grid label{border:1px solid var(--line);border-radius:8px;padding:6px;overflow-wrap:anywhere;cursor:pointer}#shapes23 .grid img{width:44px;height:40px;object-fit:contain}#shapes23 small{display:block}#shapes23 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#shapes23 select{width:auto;margin:0}#shapes23 input[type=search]{padding:7px;min-width:0;flex:1}#shapes23>label{margin:10px 0}#shapes23 [role=status]{margin-top:6px}</style><style>#maskExportRow,#maskKeepHint,#opt9 label:has(#outline9),label:has(#compound135),label:has(#merge135){display:none!important}</style></html>
