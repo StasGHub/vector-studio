@@ -100,7 +100,7 @@
   }
   rows=[...found.values()];category=sources.map(s=>s.name).join(' + ');
   el('wmSort').value=rows.some(r=>r.card)?'cards':sources.length>1?'source':'name';sort33();filters33();selected.clear();grid();
-  status('Источников: '+sources.length+' · уникальных SVG: '+rows.length)
+  status('Источников: '+sources.length+' · уникальных SVG: '+rows.length+' · '+notice35(category))
  }
  const visible=()=>rows.filter(r=>(!el('wmGroup').value||group33(r)===el('wmGroup').value)&&(r.name+' '+r.code+' '+r.license+' '+(r.card?.kind||'')).toLowerCase().includes(el('wmFind').value.toLowerCase().trim()));
  function count(){el('wmCount').textContent='Выбрано '+selected.size+' из '+rows.length;el('wmUse').disabled=el('wmSave').disabled=!!controller||!selected.size}
@@ -111,7 +111,7 @@
    box.type='checkbox';box.checked=selected.has(r.id);
    box.onchange=()=>{if(box.checked)selected.add(r.id);else selected.delete(r.id);count()};
    img.loading='lazy';img.src=r.thumb||r.url;img.alt='';
-   caption.textContent=[r.card?.deck,r.card?.kind,r.code,r.license].filter(Boolean).join(' · ');
+   caption.textContent=[r.card?.deck,r.card?.kind,r.code,rights35(r).label,r.license].filter(Boolean).join(' · ');
    card.append(box,img,document.createTextNode(r.name),caption);fragment.append(card)
   }
   el('wmGrid').replaceChildren(fragment);count()
@@ -127,7 +127,7 @@
  const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
  const dataUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob)});
  async function save(signal){
-  const list=rows.filter(r=>selected.has(r.id)),columns=Math.min(list.length,Math.max(1,Math.min(24,Math.floor(+el('wmCols').value)||6)));
+  const list=rows.filter(r=>selected.has(r.id)&&rights35(r).level!=='red');if(!list.length)throw Error('Нет выбранных файлов с допустимой лицензией');const columns=Math.min(list.length,Math.max(1,Math.min(24,Math.floor(+el('wmCols').value)||6)));
   const zip=new Zip12(),parts=[],manifest=[];let index=0;
   for(const row of list){
    status('Скачивание '+(++index)+' / '+list.length+' · '+row.name);
