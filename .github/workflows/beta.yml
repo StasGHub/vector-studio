@@ -30,6 +30,6 @@ jobs:
             node --check assets/paint-worker.mjs
             git add index.html assets
             git commit -m "Preview stage $n - ${stages[n]}"
-            git branch "v35-stock-stage-$n" HEAD
+            git branch "vector-studio-35-stage-$n" HEAD
           done
-          git push --atomic origin $(for n in 0 1 2 3 4 5 6; do echo "v35-stock-stage-$n"; done)
+          git push --atomic origin $(for n in 0 1 2 3 4 5 6; do echo "vector-studio-35-stage-$n"; done)

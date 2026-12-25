@@ -41,8 +41,15 @@ const gradientNodes=new Map(),flatBackground='#ffffff';
     let remaining=hold(a.p.copy());const pieces=[],fg=rgb(a.key);
     for(let j=output.length-1;j>=0;j--){const old=output[j];if(old.node||!overlap(a.box,old.box))continue;
      const common=op(hold(remaining.copy()),old.p,'INTERSECT');if(!common.toCmds().length)continue;
-     if(old.key.startsWith('url'))fail('Для смешения с полупрозрачной заливкой отключи градиенты');
-     pieces.push(atom(common,mixed(rgb(old.key),fg,a.alpha),1));remaining=op(remaining,common,'DIFFERENCE');if(!remaining.toCmds().length)break
+     let paint;
+     if(old.key.startsWith('url')){
+      const key=old.key+'|'+a.key+'|'+a.alpha;
+      if(!paints.has(key)){const grad=gradientNodes.get(old.key).cloneNode(true);grad.id='mix35_'+el.f[0]+'_'+paints.size;
+       for(const stop of grad.children)stop.setAttribute('stop-color',mixed(rgb(stop.getAttribute('stop-color')||'black'),fg,a.alpha));
+       const url='url(#'+grad.id+')';defs.append(grad);gradientNodes.set(url,grad);paints.set(key,url)}
+      paint=paints.get(key)
+     }else paint=mixed(rgb(old.key),fg,a.alpha);
+     pieces.push(atom(common,paint,1));remaining=op(remaining,common,'DIFFERENCE');if(!remaining.toCmds().length)break
     }
     if(remaining.toCmds().length)pieces.push(atom(remaining,mixed(rgb(flatBackground),fg,a.alpha),1));output.push(...pieces)
    }

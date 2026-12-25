@@ -9,3 +9,4 @@ change("new ResizeObserver(resize)",part('style.js')+'\nnew ResizeObserver(resiz
 change("const n=$(id);if(n.type", "const n=$(id);if(n.type")
 change("if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('Неверный стиль');for", "if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('Неверный стиль');const allowed=styleState35();for")
 change("Object.hasOwn(styleState35(),id)", "Object.hasOwn(allowed,id)")
+change("...document.querySelectorAll('#design35 input,#design35 select')", "...document.querySelectorAll('#design35 input,#design35 select,#gradient35,#align35,#medium35,#wear35,#bottom35,#layers35,#strength35')")

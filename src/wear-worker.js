@@ -1,5 +1,5 @@
 function wearPath35(K,atom,list,parent,el,hold,textures){
- const o=el.custom;if(!o||o.prepare||parent.id?.startsWith('label_'))return atom.p;
+ let o=el.custom;if(!o||o.prepare||parent.id?.startsWith('label_'))return atom.p;if(o.colorRules?.[atom.key])o={...o,...o.colorRules[atom.key]};
  const colors=[...new Set(list.filter(a=>!a.node).map(a=>a.key))],index=colors.indexOf(atom.key);
  if(o.layers==='top'&&index!==colors.length-1)return atom.p;
  const medium=index===0&&o.bottom?o.bottom:o.medium,kind=o.wear,w=el.w,h=el.h,unit=Math.min(w,h),strength=o.strength||2;
@@ -23,6 +23,19 @@ function wearPath35(K,atom,list,parent,el,hold,textures){
  else if(kind)scatter(kind,(kind==='dust'?85:kind==='edges'?65:24)*strength);
  if(medium)scatter(medium,55*strength);
  if(paths.length){const p=hold(K.FromSVGString(paths.join('')));p.simplify();textures.set(seedText,p)}else textures.set(seedText,null)
+ }
+ if(medium==='chalk'){
+ // Distress the outline using a narrow expanded contour. Whole-object mode
+ // reuses the combined silhouette, preserving interior boundaries.
+ const bandKey='outline|'+(o.layers==='all'?'whole':atom.key);
+ if(!textures.has(bandKey)){
+ let outline=null;for(const a of list){if(a.node||o.layers!=='all'&&a.key!==atom.key)continue;if(!outline)outline=hold(a.p.copy());else if(!outline.op(a.p,K.PathOp.UNION))throw Error('Не удалось собрать силуэт мелка')}
+ if(outline)outline.stroke({width:unit*.012*strength,join:K.StrokeJoin.ROUND,cap:K.StrokeCap.ROUND});
+ textures.set(bandKey,outline)
+ }
+ const border=textures.get(bandKey),dots=[];
+ if(border){const b=atom.box;for(let j=0;j<240*strength;j++){const x=b.fLeft+random()*(b.fRight-b.fLeft),y=b.fTop+random()*(b.fBottom-b.fTop),r=unit*(.002+random()*.005);dots.push('M'+x+' '+y+'q'+[r,-r,2*r,0]+'q'+[-r,2*r,-2*r,0]+'Z')}
+ const dust=hold(K.FromSVGString(dots.join('')));dust.op(border,K.PathOp.INTERSECT);const chalk=hold(atom.p.copy());chalk.op(dust,K.PathOp.DIFFERENCE);atom={...atom,p:chalk}}
  }
  const wear=textures.get(seedText);if(!wear)return atom.p;const p=hold(atom.p.copy());
  if(!p.op(wear,K.PathOp.DIFFERENCE))throw Error('Не удалось вырезать текстуру');return p

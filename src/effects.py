@@ -3,7 +3,7 @@ change("if(!halo&&i<3)continue;","if(!halo&&i<6)continue;")
 change("target=i===4?core:tint;","target=i===7?core:tint;")
 change("1-i*.18","1-i*.11")
 change("id=[JSON.stringify(overrides35", "id=[JSON.stringify(effectOptions35(key)),JSON.stringify(overrides35")
-change("if(drawing.power)ready=glassFlag(el,ready);","if(drawing.power)ready=glassFlag(el,ready);\n    const custom=effectOptions35(key);if(custom.wear||custom.medium)ready=await cutObject34({...el,ready},custom);")
+change("if(drawing.power)ready=glassFlag(el,ready);","if(drawing.power)ready=glassFlag(el,ready);\n    const custom=effectOptions35(key);if(custom.wear||custom.medium||custom.bottom||Object.keys(custom.colorRules||{}).length)ready=await cutObject34({...el,ready},custom);")
 change("new ResizeObserver(resize)",part('effects.js')+'\nnew ResizeObserver(resize)')
 workerFile=a/'cut-worker.js'
 t=workerFile.read_text().replace(" function flush(list,parent){"," const textures=new Map();\n function flush(list,parent){")

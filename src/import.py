@@ -44,3 +44,4 @@ change(" let a=document.createElement('a');a.download=filename;", " if(!confirm(
 change(" const strings=[];let packTick=", " if(!confirm('Исходный SVG проверен · '+(new Blob([content]).size/1e6).toFixed(3)+' МБ. Итоговый вес и растр EPS проверит Illustrator после записи. Скачать JSX?'))return;\n const strings=[];let packTick=")
 change("download26(r.tag+'.zip',zip.blob())", """const archive=zip.blob();if(confirm('Готово объектов: '+done.length+' · ошибок: '+failed.length+' · ZIP '+(archive.size/1e6).toFixed(3)+' МБ. Скачать?'))download26(r.tag+'.zip',archive)""")
 change("a.hidden=false;a.click();\n  status13('Передано в загрузки", "a.hidden=false;a.textContent='Скачать '+file;\n  status13('Готово к скачиванию")
+change("const list=rows.filter(r=>selected.has(r.id)),columns=", "const list=rows.filter(r=>selected.has(r.id)&&rights35(r).level!=='red');if(!list.length)throw Error('Нет выбранных файлов с допустимой лицензией');const columns=")

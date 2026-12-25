@@ -79,12 +79,17 @@ exec(part('paint.py'))
 exec(part('stock.py'))
 change('function thumbnail14(img){', '''async function thumbnail14(img){
  const key=chunkById35.get(img.dataset.flag);if(key&&!readyChunks35.has(key)){try{await chunk35(key)}catch{return}if(!img.isConnected)return}''')
+exec(part('isolate.py'))
 blocks=re.findall(r'<script>(.*?)</script>',s,re.S)
 for i,code in enumerate(blocks):
  name='studio'+str(i)+'.js';emit(name,code)
  s=s.replace('<script>'+code+'</script>',('<script defer src="assets/catalog.js?v=35sSTAGE"></script>' if i==0 else '')+'<script defer src="assets/'+name+'?v=35sSTAGE"></script>')
-s=s.replace('v34.1','v35 Beta').replace('35sSTAGE','35s'+str(stage))
-for p in a.glob('*.js'):
+import hashlib
+fingerprint=hashlib.sha256(Path(__file__).read_bytes()+b''.join(p.read_bytes() for p in sorted((Path(__file__).parent/'src').glob('*')))).hexdigest()[:10]
+revision='35s'+str(stage)+'-'+fingerprint
+s=s.replace('v34.1','v35 Beta').replace('35sSTAGE',revision)
+for p in [*a.glob('*.js'),a/'paint-worker.mjs']:
  t=p.read_text()
- if '35sSTAGE' in t:p.write_text(t.replace('35sSTAGE','35s'+str(stage)))
+ t2=t.replace('35sSTAGE',revision).replace('35s'+str(stage)+chr(39),'35s'+str(stage)+'-'+fingerprint+chr(39))
+ if t!=t2:p.write_text(t2)
 (dest/'index.html').write_text(s)

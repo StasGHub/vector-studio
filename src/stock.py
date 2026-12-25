@@ -26,3 +26,10 @@ t=t.replace(" const defaults={fill:", """ function hasAlphaGroup(n){if(n.hasAttr
  const defaults={fill:""")
 p.write_text(t)
 change("let ready=group({...el,x:0,y:0});","status.textContent='Обработка · '+(j+1)+' / '+pending.length+' · '+el.f[1];\n    let ready=group({...el,x:0,y:0});")
+change('const cuts35=new Map();','const visualFlags35=new Map(),cuts35=new Map();')
+change('const saved=await cached35(key);if(saved)return saved;',"""const saved=await cached35(key);if(saved){if(saved.warning)visualFlags35.set(el.f[0],saved.warning);return saved.result||saved}""")
+change('await cached35(key,result);return result',"""let warning='';
+ if(custom?.prepare&&!await matches(result)){warning=el.f[1]+' · проверь цвета после преобразования в непрозрачные заливки';visualFlags35.set(el.f[0],warning)}
+ await cached35(key,{result,warning});return result""")
+change("info.textContent=record.text;$('audit9')","info.textContent=record.text+(items.some(el=>visualFlags35.has(el.f[0]))?' · Проверь цвета: '+items.filter(el=>visualFlags35.has(el.f[0])).map(el=>el.f[1]).join(', '):'');$('audit9')")
+change("if(!icons){const cut=await cutObject34(el);","if(visualFlags35.has(el.f[0]))notes.push(visualFlags35.get(el.f[0]));\n if(!icons){const cut=await cutObject34(el);")

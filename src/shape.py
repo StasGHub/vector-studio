@@ -25,3 +25,14 @@ change("const align=document.createElement('select');", """const formatPanel=doc
  for(const [v,t] of [['0','Оригинал'],['3:2','3:2'],['2:1','2:1'],['4:3','4:3'],['16:9','16:9'],['1:1','1:1'],['circle','Круг'],['square','Квадрат'],['triangle','Треугольник'],['stamp','Марка'],['custom','Свой']])formats.add(new Option(t,v));
  $('shapeName').before(formatPanel);formatPanel.append(formats);formats.onchange=()=>{const v=formats.value;if(['circle','square','triangle','stamp'].includes(v))$('shape').value=v;else{$('shape').value='rect';if(!Array.from($('ratio').options,o=>o.value).includes(v))$('ratio').add(new Option(v,v));$('ratio').value=v}render()};
  const align=document.createElement('select');""")
+change("if(active&&el.f[12]&&!layeredSticker&&(look.active||currentFx.type!=='off'))throw Error('Для этого сложного SVG отключи деформацию и стилизацию контуров');","""const normalizeComplex=el.f[12]&&!layeredSticker&&(look.active||localFx.type!=='off');
+    if(normalizeComplex){
+     const normalized=await cutObject34({...el,ready},{prepare:true});
+     const root=new DOMParser().parseFromString(svg(w,h,normalized),'image/svg+xml').documentElement.firstElementChild;
+     const label=root.querySelector('[id="label_'+key+'"]'),defs=root.querySelector('defs');label?.remove();defs?.remove();
+     const boundary=shapeMask(w,h,key)||'M0 0H'+w+'V'+h+'H0Z';
+     ready='<g id="flag_'+key+'"><defs>'+(defs?.innerHTML||'')+'<clipPath id="bounds_'+key+'"><path d="'+boundary+'"/></clipPath></defs><g clip-path="url(#bounds_'+key+')">'+root.innerHTML+'</g>'+(label?new XMLSerializer().serializeToString(label):'')+'</g>'
+    }""")
+change("if((active||localFx.type!=='off')&&!el.f[12])", "if((active||localFx.type!=='off')&&(!el.f[12]||normalizeComplex))")
+change("const pad=Math.min(contentW,contentH)*.035,frameW=x1-x0+2*pad,frameH=y1-y0+2*pad;", """const pad=Math.min(contentW,contentH)*.035;let frameW=x1-x0+2*pad,frameH=y1-y0+2*pad;
+ if(active20()&&/ISO[\\s_-]*7010/i.test(active20().name+' '+el.f[1]))frameW=frameH=Math.max(frameW,frameH);""")
