@@ -29,7 +29,7 @@ const data=catalog35.map(entry=>entry[0]), baseLetters=Object.fromEntries(catalo
 const chunkById35=new Map(catalog35.map(([row,,chunk])=>[row[0],chunk]));
 const assets35=new Map(), readyChunks35=new Set(), baseHeadings={},atlas11={};
 let loading35, loadingKey35;
-const asset35=name=>'assets/'+name+'?v=35s1';
+const asset35=name=>'assets/'+name+'?v=35s2';
 function once35(key,run){
  if(!assets35.has(key))assets35.set(key,Promise.resolve().then(run).catch(e=>{assets35.delete(key);throw e}));
  return assets35.get(key)
@@ -40,7 +40,7 @@ const jsx35=()=>once35('jsx',async()=>(await response35('illustrator.jsx')).text
 const loadKit35=()=>once35('kit',()=>new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=asset35('pathkit.js');script.onload=resolve;script.onerror=()=>reject(Error('PathKit'));document.head.append(script)}));
 function assetsReady35(){
  const {list}=update14(),chunks=[...new Set(list.map(r=>chunkById35.get(r[0])).filter(Boolean))].filter(k=>!readyChunks35.has(k));
- const fonts=!!active20()||$('headFont11').value!=='Inter'||$('font11').value!=='Inter';
+ const fonts=!!$('header35')&&$('header35').value!=='off'||!!active20()||$('headFont11').value!=='Inter'||$('font11').value!=='Inter';
  const headFiles=[];if(!active20()&&($('titles').checked||$('counts').checked)){headFiles.push('titles.json');if($('counts').checked){const counts=new Map();for(const f of list)counts.set(f[2],(counts.get(f[2])||0)+1);for(const n of new Set(counts.values()))if(n<=349)headFiles.push('counts-'+Math.floor(n/16)+'.json')}}
  const files=[...chunks.map(k=>'flags-'+k+'.json'),...headFiles.filter(k=>!readyChunks35.has(k)),...(fonts&&!Object.keys(atlas11).length?['fonts.json']:[])];
  if(!files.length)return true;
@@ -467,7 +467,7 @@ async function difference(el,result,size=440){
 let cleaning=false;
 // Materialize all visible paint in object coordinates, before laying objects on a sheet.
 const cuts35=new Map();let worker35,seq35=0;
-const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s1',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
+const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s2',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
 async function cached35(key,value){
  try{const db=await db35;if(!db)return;return await new Promise((resolve,reject)=>{const tx=db.transaction('paths',value===undefined?'readonly':'readwrite'),s=tx.objectStore('paths'),r=value===undefined?s.get(key):s.put(value,key);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error)})}catch{}
 }
@@ -1062,7 +1062,8 @@ function settings11(){
  $('margin').parentElement.hidden=separate;$('edges11').hidden=!separate;$('dimensions11').hidden=!exact;
  $('cols').disabled=auto;$('cols').hidden=auto;$('liveCols11').hidden=!auto;$('back').disabled=$('paint11').checked;
  $('anchor11').disabled=format==='free';
- const [top,right,bottom,left]=separate?fieldIds11.map(num):Array(4).fill(num('margin'));
+ let [top,right,bottom,left]=separate?fieldIds11.map(num):Array(4).fill(num('margin'));
+ if($('header35')?.value&&$('header35').value!=='off')top+=150;
  const [width,height]=exact?[num('width11'),num('height11')]:format==='free'?[0,0]:format.split(':').map(Number);
  const bg=$('paint11').checked?$('bg11').value:'';
  fonts11();
@@ -1085,7 +1086,7 @@ function size11(w,h){
 }
 function wrap11(body){
  const {x,y,k}=canvas11;
- return (board.bg?'<rect id="Artboard_background" width="'+W+'" height="'+H+'" fill="'+board.bg+'"/>':'')+'<g id="Composition" transform="translate('+x+' '+y+') scale('+k+')">'+body+'</g>'
+ return (board.bg?'<rect id="Artboard_background" width="'+W+'" height="'+H+'" fill="'+board.bg+'"/>':'')+sheetDecor35()+'<g id="Composition" transform="translate('+x+' '+y+') scale('+k+')">'+body+'</g>'
 }
 function chooseColumns11(ids,list,h,cols,gap,style,mode,ratio,cell){
  let best=-1,chosen=cols;
@@ -3503,6 +3504,46 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  await zip.add('Sources.json',JSON.stringify({category:active20()?.name||'Vector Studio',files}));download26('Collection.vsset',zip.blob())
  }catch(e){msg(e.message)}};
+});
+
+function sheetDecor35(){
+ const mode=$('header35')?.value||'off',bg=$('pattern35')?.value||'none';
+ const fill=items[0]?.f[9]?.match(/fill=["'](#[0-9a-f]{6})["']/i)?.[1]||'#377c67',out=[];
+ if(bg==='gradient'&&$('gradient35')?.checked)out.push('<defs><linearGradient id="sheetGradient"><stop stop-color="#ffffff"/><stop offset="1" stop-color="'+fill+'"/></linearGradient></defs><rect width="'+W+'" height="'+H+'" fill="url(#sheetGradient)"/>');
+ if(['dots','stripes','grid'].includes(bg)){
+ const step=Math.max(W,H)/42,t=step*.045;let d='';
+ for(let x=0;x<W;x+=step){if(bg!=='dots')d+='M'+x+' 0h'+t+'v'+H+'h-'+t+'Z';else for(let y=0;y<H;y+=step)d+='M'+x+' '+y+'h'+(3*t)+'v'+(3*t)+'h-'+(3*t)+'Z'}
+ if(bg==='grid')for(let y=0;y<H;y+=step)d+='M0 '+y+'h'+W+'v'+t+'H0Z';
+ out.push('<path fill="#dde4e1" d="'+d+'"/>')
+ }
+ if(mode!=='off'&&Object.keys(atlas11).length){
+ const maxH=canvas11.y*.78,left=W*.04,wide=W*.91;
+ function line(text,bold,height,y){const name='Montserrat',safe=[...text].filter(c=>atlas11[name+(bold?'7':'4')][c]).join('');if(!safe)return '';
+ const [width,d]=createText11(name,bold,safe,10),k=Math.min(height/950,wide/width),x=mode==='center'?(W-width*k)/2:mode==='right'?W-left-width*k:left;
+ return '<path fill="'+(mode==='banner'?'#ffffff':fill)+'" transform="translate('+x+' '+y+') scale('+k+')" d="'+d+'"/>'}
+ if(mode==='banner')out.push('<rect width="'+W+'" height="'+maxH+'" fill="#243c35"/>');
+ if(mode==='rule'||mode==='double')out.push('<rect x="'+left+'" y="'+maxH+'" width="'+wide+'" height="'+(maxH*.025)+'" fill="'+fill+'"/>');
+ if(mode==='double')out.push('<rect x="'+left+'" y="'+maxH*.91+'" width="'+wide+'" height="'+(maxH*.015)+'" fill="'+fill+'"/>');
+ out.push(line($('title35').value,true,maxH*.55,maxH*.55),line($('subtitle35').value,false,maxH*.23,maxH*.84))
+ }
+ return out.join('')
+}
+function styleState35(){const result={};for(const n of [...inputs,...document.querySelectorAll('#design35 input,#design35 select')])if(n.id&&!['presets35','obj35'].includes(n.id)&&!n.closest('dialog:not(#design35)')&&n.type!=='file')result[n.id]=n.type==='checkbox'?n.checked:n.value;return result}
+function applyStyle35(obj){if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('Неверный стиль');const allowed=styleState35();for(const [id,v] of Object.entries(obj)){if(!Object.hasOwn(allowed,id))continue;const n=$(id);if(n.type==='checkbox')n.checked=v===true;else if(typeof v==='string'){const old=n.value;n.value=v;if(!n.checkValidity()||n.tagName==='SELECT'&&n.selectedIndex<0)n.value=old}}render()}
+document.addEventListener('DOMContentLoaded',()=>{
+ const dlg=document.createElement('dialog');dlg.id='design35';dlg.style.cssText='width:min(620px,93vw);max-height:85vh;overflow:auto';dlg.innerHTML='<h2>Оформление листа</h2><label>Шапка <select id="header35"></select></label><label>Заголовок <input id="title35" value="Collection"></label><label>Подзаголовок <input id="subtitle35" value=""></label><label>Фон <select id="pattern35"></select></label><fieldset><legend>Варианты сетки</legend><div id="layouts35"></div></fieldset><label>Стили <select id="presets35"></select></label><div><button id="saveStyle35">Сохранить стиль</button> <button id="delStyle35">Удалить</button> <button id="outStyle35">Скачать JSON</button> <button id="inStyle35">Открыть JSON</button></div><p><button data-close>Готово</button></p>';document.body.append(dlg);
+ for(const n of dlg.querySelectorAll('label'))n.style.cssText='display:block;margin:8px 0';
+ for(const [id,values] of [['header35',[['off','Выключена'],['left','Слева'],['center','По центру'],['right','Справа'],['rule','С линией'],['double','Две линии'],['banner','Плашка']]],['pattern35',[['none','Цвет листа'],['dots','Точки'],['grid','Сетка'],['stripes','Полосы'],['gradient','Градиент']]]])for(const [k,v] of values)$(id).add(new Option(v,k));
+ const btn=document.createElement('button');btn.textContent='Оформление листа и стили…';$('theme11').after(btn);
+ let styles;try{styles=JSON.parse(localStorage.getItem('styles35')||'{}')}catch{styles={}}
+ const refresh=()=>{$('presets35').replaceChildren(new Option('Выбери стиль',''),...Object.keys(styles).map(k=>new Option(k,k)))};
+ btn.onclick=()=>{refresh();const host=$('layouts35');host.replaceChildren();
+ for(const ratio of [.6,.85,1.12,1.55,2.1]){const cols=Math.max(1,Math.min(50,Math.ceil(Math.sqrt(Math.max(1,items.length))*ratio))),rows=Math.ceil(Math.max(1,items.length)/cols),b=document.createElement('button');b.style.height='auto';b.title=cols+' колонок';let d='';for(let i=0;i<items.length;i++)d+='M'+(i%cols*4)+' '+(Math.floor(i/cols)*3)+'h3v2h-3Z';b.innerHTML='<svg width="64" height="40" viewBox="0 0 '+cols*4+' '+rows*3+'"><path fill="#357b64" d="'+d+'"/></svg><br>'+cols+' × '+rows;b.onclick=()=>{$('optimize11').checked=false;$('cols').value=cols;render()};host.append(b)}dlg.showModal()};
+ dlg.querySelector('[data-close]').onclick=()=>dlg.close();dlg.onchange=e=>{if(e.target===$('presets35')){if(e.target.value)applyStyle35(styles[e.target.value])}else{if($('pattern35').value==='gradient')$('gradient35').checked=true;render()}};
+ $('saveStyle35').onclick=()=>{const k=prompt('Название стиля')?.trim();if(!k||['__proto__','constructor','prototype'].includes(k))return;styles[k]=styleState35();localStorage.setItem('styles35',JSON.stringify(styles));refresh();$('presets35').value=k};
+ $('delStyle35').onclick=()=>{delete styles[$('presets35').value];localStorage.setItem('styles35',JSON.stringify(styles));refresh()};
+ $('outStyle35').onclick=()=>download26('Style.json',new Blob([JSON.stringify(styleState35(),null,2)]));
+ $('inStyle35').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{try{applyStyle35(JSON.parse(await f.files[0].text()))}catch(e){alert(e.message)}};f.click()}
 });
 
 new ResizeObserver(resize).observe($('stage'));menus14();init14().then(()=>{render();if(live)restoreMasks135()});
