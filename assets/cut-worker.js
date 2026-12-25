@@ -1,7 +1,7 @@
-importScripts('pathkit.js?v=35s4');
+importScripts('pathkit.js?v=35s5');
 const xlinkNS='http://www.w3.org/1999/xlink', pigment=new OffscreenCanvas(1,1).getContext('2d'),pause22=()=>Promise.resolve();
 let kit;
-const getKit=()=>kit??=fetch('pathkit.wasm?v=35s4').then(r=>r.arrayBuffer()).then(wasmBinary=>PathKitInit({wasmBinary}));
+const getKit=()=>kit??=fetch('pathkit.wasm?v=35s5').then(r=>r.arrayBuffer()).then(wasmBinary=>PathKitInit({wasmBinary}));
 function validColor(s){pigment.fillStyle='#010203';pigment.fillStyle=s;const a=pigment.fillStyle;pigment.fillStyle='#040506';pigment.fillStyle=s;return a===pigment.fillStyle}
 const escapeXML=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 class VNode{
@@ -281,10 +281,11 @@ function packedList(list){
  for(const a of list){if(a.node){finish();output.push(a)}else range.push(a)}finish();return output
  }
 
+ const textures=new Map();
  function flush(list,parent){list=packedList(flattened(list));
   for(const a of list){
    if(a.node){parent.append(a.node);continue}
-   const p=strokeCurves9(K,a.p,hold),n=make('path');
+   const styled=wearPath35(K,a,list,parent,el,hold,textures),p=strokeCurves9(K,styled,hold),n=make('path');
    const cmds=p.toCmds();if(!cmds.length)continue;const digits=el.ordered?2:1,d=compactPath(cmds,el.ordered?0:.025,{points:0}),abs=svgpath(d).round(digits).toString(),rel=svgpath(d).rel().round(digits).toString();n.setAttribute('d',abs.length<=rel.length?abs:rel);n.setAttribute('fill',a.key);
    n.setAttribute('fill-rule',p.getFillTypeString());if(a.alpha!==1)n.setAttribute('fill-opacity',a.alpha);parent.append(n)
   }
@@ -336,6 +337,36 @@ function packedList(list){
   const list=[];await walk(root,new DOMMatrix(),null,defaults,list);flush(list,group);if(!defs.children.length)defs.remove();
   return group.xml();
  }finally{for(const p of pool)p.delete()}
+}
+
+function wearPath35(K,atom,list,parent,el,hold,textures){
+ const o=el.custom;if(!o||o.prepare||parent.id?.startsWith('label_'))return atom.p;
+ const colors=[...new Set(list.filter(a=>!a.node).map(a=>a.key))],index=colors.indexOf(atom.key);
+ if(o.layers==='top'&&index!==colors.length-1)return atom.p;
+ const medium=index===0&&o.bottom?o.bottom:o.medium,kind=o.wear,w=el.w,h=el.h,unit=Math.min(w,h),strength=o.strength||2;
+ const seedText=el.f[1]+(o.layers==='each'?atom.key:'')+kind+medium;
+ let seed=2166136261;for(const ch of seedText)seed=Math.imul(seed^ch.charCodeAt(0),16777619);
+ const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ if(!textures.has(seedText)){
+ const paths=[];
+ function poly(points){paths.push('M'+points.map(p=>p.join(' ')).join('L')+'Z')}
+ function scatter(type,count){
+ for(let i=0;i<count;i++){
+ let x=random()*w,y=random()*h;
+ if(type==='edges'){const band=random()*.045;if(random()<.5)x=(random()<.5?band:1-band)*w;else y=(random()<.5?band:1-band)*h}
+ if(['scratches','pencil','cracks','chalk'].includes(type)){
+ const length=unit*(type==='chalk'?.015:type==='pencil'?.10:.02+random()*.16),angle=type==='pencil'?-.72+random()*.10:random()*6.28,dx=Math.cos(angle)*length,dy=Math.sin(angle)*length,t=unit*(type==='chalk'?.0024:.0013)*(1+random());
+ const mx=x+dx*.48+(type==='cracks'?unit*.018:0),my=y+dy*.54;poly([[x,y],[mx,my],[x+dx,y+dy],[mx+t,my+t]]);if(type==='cracks')poly([[mx,my],[mx+dy*.24,my-dx*.33],[mx+t,my]]);continue}
+ const r=unit*(type==='dust'?.0015:type==='peeling'?.012:type==='paint'?.007:.004)*(1+random()*2);
+ poly(Array.from({length:7},(_,j)=>{const a=j*Math.PI*2/7,z=r*(.55+.45*random());return [x+z*Math.cos(a),y+z*Math.sin(a)]}))
+ }}
+ if(kind==='worn'){scatter('edges',35*strength);scatter('scratches',12*strength);scatter('dust',28*strength)}
+ else if(kind)scatter(kind,(kind==='dust'?85:kind==='edges'?65:24)*strength);
+ if(medium)scatter(medium,55*strength);
+ if(paths.length){const p=hold(K.FromSVGString(paths.join('')));p.simplify();textures.set(seedText,p)}else textures.set(seedText,null)
+ }
+ const wear=textures.get(seedText);if(!wear)return atom.p;const p=hold(atom.p.copy());
+ if(!p.op(wear,K.PathOp.DIFFERENCE))throw Error('Не удалось вырезать текстуру');return p
 }
 
 function transform35(s){

@@ -1,4 +1,4 @@
-import {DOMParser,Element} from './xml.mjs?v=35s4';
+import {DOMParser,Element} from './xml.mjs?v=35s5';
 const svgNS='http://www.w3.org/2000/svg',xlinkNS='http://www.w3.org/1999/xlink';
 const svg=(w,h,body)=>'<svg xmlns="'+svgNS+'" xmlns:xlink="'+xlinkNS+'" width="'+w+'" height="'+h+'">'+body+'</svg>';
 class XMLSerializer{serializeToString(n){return n.toString()}}
@@ -436,13 +436,13 @@ function neonArt29(art,w,h,o,id){
    clip.append(shape);defs.append(clip);glow.setAttribute('clip-path','url(#'+key+')')
   }
   const radius=tube/scale,spread=halo/scale;
-  const layers=[[radius+spread*2,.14],[radius+spread*1.15,.32],[radius+spread*.5,.62],[radius,1],[radius*.37,1]];
+  const layers=Array.from({length:7},(_,i)=>[radius+spread*2*(1-i/6),.10+.90*(i/6)**1.45]).concat([[radius*.37,1]]);
   for(const [i,[width,amount]] of layers.entries()){
-   if(!halo&&i<3)continue;
-   const path=curve(),target=i===4?core:tint;
+   if(!halo&&i<6)continue;
+   const path=curve(),target=i===7?core:tint;
    path.setAttribute('fill','none');
    path.setAttribute('stroke',hex(mix(dark,target,amount*o.power)));
-   path.setAttribute('stroke-width',String(line?Math.min(2*width,(parseFloat(state.width)||1)*(1-i*.18)):2*width));
+   path.setAttribute('stroke-width',String(line?Math.min(2*width,(parseFloat(state.width)||1)*(1-i*.11)):2*width));
    path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap',attr('stroke-linecap','round'));
    glow.append(path)
   }
