@@ -34,7 +34,7 @@ const data=catalog35.map(entry=>entry[0]), baseLetters=Object.fromEntries(catalo
 const chunkById35=new Map(catalog35.map(([row,,chunk])=>[row[0],chunk]));
 const assets35=new Map(), readyChunks35=new Set(), baseHeadings={},atlas11={};
 let loading35, loadingKey35;
-const asset35=name=>'assets/'+name+'?v=35s2-afa59a899c';
+const asset35=name=>'assets/'+name+'?v=35s3-afa59a899c';
 function once35(key,run){
  if(!assets35.has(key))assets35.set(key,Promise.resolve().then(run).catch(e=>{assets35.delete(key);throw e}));
  return assets35.get(key)
@@ -472,7 +472,7 @@ async function difference(el,result,size=440){
 let cleaning=false;
 // Materialize all visible paint in object coordinates, before laying objects on a sheet.
 const visualFlags35=new Map(),cuts35=new Map();let worker35,seq35=0;
-const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s2-afa59a899c',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
+const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s3-afa59a899c',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
 async function cached35(key,value){
  try{const db=await db35;if(!db)return;return await new Promise((resolve,reject)=>{const tx=db.transaction('paths',value===undefined?'readonly':'readwrite'),s=tx.objectStore('paths'),r=value===undefined?s.get(key):s.put(value,key);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error)})}catch{}
 }
@@ -776,13 +776,13 @@ function paintFlags(style){
   const prev=urls.get(key);
   im.alt=im.title=f[1]+' · '+letters[key][4][2];
   Object.assign(im.style,{left:(canvas11.x+x*canvas11.k)/W*100+'%',top:(canvas11.y+y*canvas11.k)/H*100+'%',width:w*canvas11.k/W*100+'%',height:el.box*canvas11.k/H*100+'%'});
-  if(prev?.id===id){im.src=prev.url;el.ready=prev.ready;el.beforeBrush=prev.beforeBrush;el.brush=prev.brush}
+  if(prev?.id===id){im.src=prev.url;el.ready=prev.ready;el.beforeBrush=prev.beforeBrush;el.brush=prev.brush;el.textureSeed=prev.textureSeed}
   else{im.style.visibility='hidden';pending.push({el,im,id,key})}
   frag.appendChild(im)
  }
  $('sheet').append(frag);resize();
  async function compute(){
-  let tick=performance.now();
+  const signatures=items.map(e=>urls.get(e.f[0])).filter(r=>r?.signature35&&!pending.some(p=>p.key===r.key)).map(r=>r.signature35);let tick=performance.now();
   try{
    for(let j=0;j<pending.length;j++){
     if(batch12.running){if(batch12.stop)return false;if(batch12.paused)await gate12()}
@@ -799,7 +799,7 @@ function paintFlags(style){
     }
     if(maskId){
      el.beforeBrush=ready;
-     el.brush=await placed135(maskId,settings,w,h,generation);
+     const variant=await variant35(maskId,settings,el,generation,signatures);el.brush=variant.path;el.textureSeed=variant.seed;el.signature35=variant.sig;
      if(generation!==paintNumber)return false;
      ready=wrap135(ready,key,el.brush)
     }
@@ -810,7 +810,7 @@ function paintFlags(style){
     if(generation!==paintNumber)return false;
     const url=URL.createObjectURL(blob(svg(w,box,drawing.power?ready:glassFlag(el,ready))));
     const prev=urls.get(key);if(prev)URL.revokeObjectURL(prev.url);
-    urls.set(key,{id,url,ready,brush:el.brush,beforeBrush:el.beforeBrush});el.ready=ready;im.src=url;im.style.visibility='';
+    urls.set(key,{key,id,url,ready,signature35:el.signature35,textureSeed:el.textureSeed,brush:el.brush,beforeBrush:el.beforeBrush});el.ready=ready;im.src=url;im.style.visibility='';
     if((active||glass.power||drawing.power)&&performance.now()-tick>40&&j+1<pending.length){
      status.textContent='Отрисовка '+(j+1)+' / '+pending.length;
      await new Promise(r=>setTimeout(r,0));tick=performance.now()
@@ -1248,10 +1248,10 @@ try{
  loadList135(brushState.list)
 }catch{}
 function normalized135(m,o){
- const b=brushState,key=JSON.stringify([m.id,o.mode,o.simplify,o.dust,o.holes,o.gaps,o.smooth]);
+ const b=brushState,key=JSON.stringify([m.id,o.mode,o.simplify,o.dust,o.holes,o.gaps,o.smooth,o.seed35]);
  if(!b.cache.has(key)){
   if(b.cache.size>12)b.cache.clear();
-  b.cache.set(key,rpc135({kind:'normalize',shapes:readSVG135(m.xml),opts:o}).catch(e=>{b.cache.delete(key);throw e}))
+  b.cache.set(key,rpc135({kind:'normalize',shapes:sampleScratches35(readSVG135(m.xml),o.seed35),opts:o}).catch(e=>{b.cache.delete(key);throw e}))
  }
  return b.cache.get(key)
 }
@@ -1261,6 +1261,41 @@ function showMask135(result){
  $('compare135').innerHTML=[result.raw,result.d].map((d,i)=>'<div><svg viewBox="'+view+'" xmlns="'+svgNS+'"><path fill="#113d35" fill-rule="evenodd" d="'+d+'"/></svg>'+(i?'После':'До')+'</div>').join('');
  $('facts135').textContent=['Точки','Части','Отверстия'].map((k,i)=>k+' '+result.before[i]+' → '+result.after[i]).join(' · ')
 }
+function seed35(name){return parseInt(hash26(String(name).normalize('NFC')),36)>>>0}
+function random35(seed){return ()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}}
+function sampleScratches35(shapes,seed){
+ if(seed==null)return shapes;const r=random35(seed),fraction=.10+.15*r(),result=[];
+ for(const [i,shape] of shapes.entries()){
+ const parts=shape.d.match(/M[^M]*/g)||[];
+ if(parts.length>=6){const ordered=parts.map((p,j)=>({p,j}));const removable=ordered.slice(1);for(let j=removable.length-1;j>0;j--){const k=Math.floor(r()*(j+1));[removable[j],removable[k]]=[removable[k],removable[j]]}
+ const skipped=new Set(removable.slice(0,Math.round(removable.length*fraction)).map(o=>o.j));result.push({...shape,d:ordered.filter(o=>!skipped.has(o.j)).map(o=>o.p).join('')})
+ }else if(i===0||shapes.length<6||r()>fraction)result.push(shape)
+ }return result
+}
+function description35(m){const w=m.words.filter(k=>!['eps','svg','vector'].includes(k.toLowerCase())).slice(0,5);return m.title.replace(/[., ]+$/,'')+'. '+(w.length?'Subject and details include '+w.join(', ')+'.':'Designed as an editable illustration.')}
+async function signature35(path,el){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=48;const ctx=canvas.getContext('2d',{willReadFrequently:true}),im=new Image();
+ const artwork=wrap135(el.beforeBrush,el.f[0],path),url=URL.createObjectURL(blob(svg(el.w,el.h,artwork)));
+ try{im.src=url;await im.decode();ctx.drawImage(im,0,0,48,48);return ctx.getImageData(0,0,48,48).data}finally{URL.revokeObjectURL(url)}
+}
+function similar35(a,b){let diff=0,total=0;
+ for(let i=0;i<a.length;i+=4){const x=a[i+3]/255,y=b[i+3]/255;total+=4*Math.max(x,y)*255;diff+=Math.abs(a[i+3]-b[i+3]);for(let k=0;k<3;k++)diff+=Math.abs(x*a[i+k]-y*b[i+k])}
+ return total>0&&diff/total<.022
+}
+async function variant35(id,opts,el,generation,seen){
+ let seed=seed35(el.f[1]),path;
+ for(let attempt=0;attempt<6;attempt++){
+ const r=random35(seed),selected=get135(id),variants=bundledMasks28.filter(m=>m.family===selected.family&&m.id!==id);
+ const candidates=[selected,...variants.slice(0,2)],choice=candidates[Math.floor(r()*candidates.length)];
+ const settings={...opts,seed35:seed,angle:opts.angle+90*(1+Math.floor(r()*2))+16*r()-8,flipX:opts.flipX!==(r()<.5),flipY:opts.flipY!==(r()<.5),x:opts.x+12*r()-6,y:opts.y+12*r()-6,zoom:opts.zoom*(.85+.30*r())};
+ path=await placed135(choice.id,settings,el.w,el.h,generation);if(generation!==paintNumber)return {path:'',seed};
+ const sig=await signature35(path,el);
+ const similar=seen.some(prev=>similar35(prev,sig));
+ if(!similar||attempt===5){seen.push(sig);if(similar)visualFlags35.set(el.f[0],el.f[1]+' · похожая работа после шести вариантов текстуры');return {path,seed,sig}}
+ seed=(seed+2654435761)>>>0
+ }
+}
+
 async function placed135(id,o,w,h,generation){
  const b=brushState,key=JSON.stringify([id,o,w,h]);
  const norm=await normalized135(get135(id),o);
@@ -3167,14 +3202,33 @@ function metadata26(entries=items,icons=false){
  if(title.length>70)title=title.slice(0,71).replace(/\s+\S*$/,'').slice(0,70);
  title=title[0].toUpperCase()+title.slice(1);
  const key=JSON.stringify([set14.value,rows.map(f=>f[0]),title,words,$('shape').value]);
- const base={title,category:8,words:unique26(words),review};
+ if(set&&single&&review&&/[a-z]/i.test(first[1]))title=first[1];
+ title=title.replace(/\b(vector|illustration format|eps|svg)\b/gi,'').replace(/[^a-zA-Z0-9 ,.]/g,' ').replace(/\s+/g,' ').trim()||'Graphic illustration';
+ const base={title,category:8,words:unique26([...words.filter(w=>w&&w!=='vector'),...(/card|joker|spades|clubs|hearts|diamonds/i.test(title)?['playing card','card game','deck','suit']:[]),'vector','eps']).slice(0,50),review};
  let saved;try{saved=JSON.parse(settingsStorage35.getItem('metadata26:'+hash26(key)));if(saved?.key!==key)saved=null}catch{}
- return {...base,...saved?.data,key}
+ const result={...base,...saved?.data,key};return enrich35(result,rows,icons,!!saved?.data)
 }
+function enrich35(meta,rows,icons,edited){
+ if(edited)return meta;
+ const source=rows.map(f=>f[1]).join(' '),n=rows.length,title=meta.title.replace(/\b(vector|eps|svg)\b/gi,'').replace(/[^a-z\d .,]/gi,' ').replace(/\s+/g,' ').trim();
+ const cards=/playing card|joker|clubs|hearts|diamonds|spades|deck of cards/i.test(source),flags=!active20()||/flag|friendship/i.test(title),signs=/sign|iso[ _-]?7010/i.test(title+' '+source);
+ const terms=s=>s.split('|');
+ let terms35=flags?terms('flag|flag design|flag illustration|flag symbol|banner|emblem|insignia|vexillology|geography|geographic symbol|territory|regional identity|culture|heritage|identity|representation|official symbol|civic symbol|patriotism|patriotic|ceremony|commemoration|celebration|public event|travel|tourism|destination|location|place|geographic reference|reference material|social studies|classroom|learning|education|educational resource|teaching aid|geography lesson|country study|atlas|map illustration|infographic|presentation|poster|print design|publication|visual identity|symbolism'):
+ cards?terms('playing card|card game|deck|playing cards|card deck|suit|card face|rank|table game|tabletop game|indoor game|parlor game|gaming|game night|board game accessory|entertainment|leisure|recreation|pastime|tournament|competition|strategy|game design|casino game|poker|bridge|solitaire|card collection|traditional game|classic game|playing card design|card illustration|deck design|card symbol|face design|game piece|game asset|card artwork|tabletop accessory|printable card|printed card|deck artwork|game graphics|game illustration|card motif|tabletop design|card player|card table|game table|print design'):
+ signs?terms('safety sign|signage|safety symbol|pictogram|warning|instruction|public information|visual communication|safety information|safety message|notice|sign design|sign illustration|symbol design|workplace|occupational safety|health and safety|industrial safety|safety training|training material|safety education|instruction manual|safety manual|notice board|facility|worksite|industrial facility|work environment|workplace communication|visual guide|guidance|identification|information design|wayfinding|safety awareness|prevention|risk awareness|hazard communication|precaution|protective measure|safety procedure|sign system|graphic symbol|graphical sign|facility management|sign panel|workplace poster|training guide|instructional graphic|safety marking'): [];
+ const style=n>1?'collection':icons?'standalone icon':'individual illustration';
+ const proposed=title.length<48?title+', '+style:title;
+ meta.title=proposed.slice(0,70).replace(/[ ,]+$/,'');const names=n<6?rows.map(f=>f[1]).filter(v=>/^[a-z0-9 ,.()-]+$/i.test(v)):[];
+ const palette=[...new Set(rows.slice(0,4).flatMap(f=>[...String(f[9]).matchAll(/fill="(#[a-f0-9]{6})"/gi)].slice(0,20).map(m=>m[1].toLowerCase())))];
+ const swatches={'#ffffff':'white','#000000':'black','#ff0000':'red','#0000ff':'blue','#008000':'green','#ffff00':'yellow'};
+ const words=unique26([...meta.words.filter(k=>!['vector','eps'].includes(k)),...names,...palette.map(k=>swatches[k]),...terms35]);
+ meta.words=[...words.slice(0,48),'vector','eps'];return meta
+}
+
 function unique26(list){const seen=new Set();return list.filter(Boolean).map(s=>s.trim()).filter(s=>{const k=s.toLowerCase();if(!k||seen.has(k))return false;seen.add(k);return true})}
 function hash26(text){let h=2166136261;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);return (h>>>0).toString(36)}
 function stem26(raw){return /^[A-Za-z0-9][A-Za-z0-9_-]{0,25}$/.test(raw)?raw:(raw.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,18)||'vector')+'-'+hash26(raw)}
-function record26(file,m){return [file,m.title,m.words.join(', '),m.category,'']}
+function record26(file,m){return [file,m.title.replace(/[,;]+/g,' ').replace(/\s+/g,' ').trim().slice(0,70),m.words.slice(0,50).join(', '),m.category,'']}
 function csv26(rows){return '\uFEFFFilename,Title,Keywords,Category,Releases\r\n'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n'}
 function packRows26(pack,o,m){
  const names=pack.files.map(([name])=>name.split('/').pop()).filter(n=>!n.endsWith('.svg')||o.svg);
@@ -3198,7 +3252,7 @@ function download26(name,body){const a=document.createElement('a'),url=URL.creat
  btn.onclick=()=>{if(!items.length||cleaning||batch12.running)return;$('exportMenu').open=false;meta=metadata26();$('mt26').value=meta.title;$('mc26').value=meta.category;$('mk26').value=meta.words.join(', ');$('mn26').value=meta.stem||stem26(meta.title);dlg.querySelector('p').textContent=meta.review?'Проверь тему импортированного SVG и уточни описание.':'';dlg.showModal()};
  async function finish(action){
   const title=$('mt26').value.trim(),words=unique26($('mk26').value.split(',')),category=+$('mc26').value,stem=$('mn26').value.trim(),ext=$('mf26').value,status=dlg.querySelector('p');
-  if(!title||title.length>70||/[,\r\n]/.test(title)||!/[a-z]/i.test(title)||/\p{Script=Cyrillic}/u.test(title+' '+words.join(' '))){status.textContent='Введи английское название до 70 символов без запятых и английские ключевые слова.';return}
+  if(!title||title.length>70||/[\r\n]/.test(title)||!/[a-z]/i.test(title)||/\p{Script=Cyrillic}/u.test(title+' '+words.join(' '))){status.textContent='Введи английское название до 70 символов и английские ключевые слова.';return}
   if(!words.length||words.length>50){status.textContent='Нужно от 1 до 50 разных ключевых слов.';return}
   if(!/^[A-Za-z0-9][A-Za-z0-9_-]{0,25}$/.test(stem)||fileStem13(stem)!==stem){status.textContent='Имя: до 26 латинских букв, цифр, дефисов или подчёркиваний.';return}
   const data={title,words,category,stem},name=stem+'.'+ext,csv=csv26([record26(name,data)]);
@@ -3405,8 +3459,8 @@ async function singleArt31(el,index,o,meta,source){
  function metaFor(row,o){
   const icons=o.profile==='icon',m=metadata26([row.el],icons);
   if(!o.labels&&!icons){m.title=m.title.replace(/ with labels$/,'');m.words=m.words.filter(w=>w!=='labeled')}
-  if(row.edit?.value.trim()){m.title=row.edit.value.trim();m.words=unique26([m.title,...m.words]).slice(0,49)}
-  if(row.keywords?.value.trim())m.words=unique26(row.keywords.value.split(',')).slice(0,49);
+  if(row.edit?.value.trim()){m.title=row.edit.value.trim();m.words=unique26([m.title,...m.words]).slice(0,50)}
+  if(row.keywords?.value.trim())m.words=unique26(row.keywords.value.split(',')).slice(0,50);
   m.shutterCategory=row.category?.value||'Signs/Symbols';
   return m
  }
@@ -3435,12 +3489,14 @@ async function singleArt31(el,index,o,meta,source){
    r.todo=failed;
    if(r.sheet&&!r.sheetDone){const sheet=await exportSheet();if(!sheet)throw Error('Не удалось добавить общий лист');await write('Sheet/Collection.svg',sheet);r.sheetDone=true}
    const done=[...r.done.values()];
-   if(o.profile!=='eps')await writeCsv26(write,done.map(x=>record26(x.path,x.meta)));
+   await writeCsv26(write,done.map(x=>record26(o.profile==='eps'?x.path.replace(/\.svg$/,'.eps'):x.path,x.meta)));
    if(eps&&done.length){
     await write('Convert-EPS10.jsx',await script12(done.map(x=>x.job)));
-    const quote=v=>'"'+String(v).replaceAll('"','""')+'"';
-    await write('Shutterstock.csv','\uFEFFFilename,Description,Keywords,Categories\r\n'+done.map(x=>[x.path.replace(/\.svg$/,'.eps'),x.meta.title,x.meta.words.join(', '),x.meta.shutterCategory].map(quote).join(',')).join('\r\n'))
    }
+   const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
+   const csv=(headers,rows)=>'\uFEFF'+[headers,...rows].map(row=>row.map(quote).join(',')).join('\r\n');
+   await write('Shutterstock.csv',csv(['Filename','Description','Keywords','Categories'],done.map(x=>[eps?x.path.replace(/\.svg$/,'.eps'):x.path,description35(x.meta),x.meta.words.join(', '),x.meta.shutterCategory])));
+   await write('Attribution.csv',csv(['Filename','Title','Description','Author','License','Source','Seed'],[...r.done].map(([row,x])=>[x.path,x.meta.title,description35(x.meta),row.source?.author,row.source?.license,row.source?.page,row.el.textureSeed??seed35(row.el.f[1])])));
    await write('Report.txt',[...done.map(x=>x.report),...failed.map(x=>x.el.f[1]+' | '+(x.error||'Пропущен'))].join('\r\n'));
    if(!r.dir){
     const zip=new Zip12();
