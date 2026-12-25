@@ -29,7 +29,7 @@ const data=catalog35.map(entry=>entry[0]), baseLetters=Object.fromEntries(catalo
 const chunkById35=new Map(catalog35.map(([row,,chunk])=>[row[0],chunk]));
 const assets35=new Map(), readyChunks35=new Set(), baseHeadings={},atlas11={};
 let loading35, loadingKey35;
-const asset35=name=>'assets/'+name+'?v=35s0';
+const asset35=name=>'assets/'+name+'?v=35s1';
 function once35(key,run){
  if(!assets35.has(key))assets35.set(key,Promise.resolve().then(run).catch(e=>{assets35.delete(key);throw e}));
  return assets35.get(key)
@@ -467,7 +467,7 @@ async function difference(el,result,size=440){
 let cleaning=false;
 // Materialize all visible paint in object coordinates, before laying objects on a sheet.
 const cuts35=new Map();let worker35,seq35=0;
-const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s0',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
+const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s1',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
 async function cached35(key,value){
  try{const db=await db35;if(!db)return;return await new Promise((resolve,reject)=>{const tx=db.transaction('paths',value===undefined?'readonly':'readwrite'),s=tx.objectStore('paths'),r=value===undefined?s.get(key):s.put(value,key);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error)})}catch{}
 }
@@ -525,9 +525,9 @@ async function exportSheet(){
    status.textContent='Вырезание контуров · '+(i+1)+' / '+items.length+' · '+code;
    map.set(el.f[0],await cutObject34(el))
   }
-  const content=svg(W,H,assembled(map)),audit=await review9(K,content,null);
+  const content=preflight35(svg(W,H,assembled(map))),audit=await review9(K,content,null);
   filename=filename.replace(/\.svg$/,'-cut.svg');
-  return finish9(checked9={...audit,clean:true,key,content,file:filename,text:'Маски вырезаны · объектов: '+items.length});
+  return finish9(checked9={...audit,clean:true,key,content,file:filename,text:'Вектор проверен · '+(new Blob([content]).size/1e6).toFixed(2)+' МБ · объектов: '+items.length});
  }catch(e){if(batch12.running||busy13)throw Error(code+' '+e.message);console.error(e);info.textContent='Очистка остановлена · '+code;msg('Экспорт остановлен '+code+'\n'+e.message)}
  finally{cleaning=false;controls.inert=false;$('reset').disabled=false;$('save').disabled=$('eps').disabled=!items.length;status.textContent=''}
 }
@@ -1080,7 +1080,8 @@ function size11(w,h){
  if(exact){cw=width;ch=height;k=Math.min((cw-dx)/w,(ch-dy)/h)}
  else if(format!=='free'){const factor=Math.ceil(Math.max(cw/width,ch/height));cw=factor*width;ch=factor*height}
  const x=left+(cw-dx-w*k)*Number(anchor[0])*.5,y=top+(ch-dy-h*k)*Number(anchor[1])*.5;
- return {x,y,k,cw,ch,fill:w*h*k*k/((cw-dx)*(ch-dy))}
+ const factor=cw*ch<15e6?Math.sqrt(16e6/(cw*ch)):cw*ch>65e6?Math.sqrt(64e6/(cw*ch)):1;
+ return {x:x*factor,y:y*factor,k:k*factor,cw:Math.ceil(cw*factor),ch:Math.ceil(ch*factor),fill:w*h*k*k/((cw-dx)*(ch-dy))}
 }
 function wrap11(body){
  const {x,y,k}=canvas11;
@@ -1859,7 +1860,7 @@ function render(){
  ++paintNumber;$('paintStatus').textContent='';
  const style=$('labels').checked?$('variant').value:'';
  $('variant').disabled=!style;$('hint').hidden=!style;
- const {ids,list}=update14();current14();
+ const {ids,list}=update14();current14();showRights35();
  const isWorld=ids.length>=6&&[0,1,2,3,4,5].every(i=>ids.includes(i));
  if($('sort').value==='code')list.sort((a,b)=>String(a[13]||a[0]).localeCompare(String(b[13]||b[0]),undefined,{numeric:true}));
  geometry=currentShape();
@@ -1933,6 +1934,7 @@ $('plus').onclick=()=>{zoom=Math.min(30,zoom*1.5);resize()};
 $('fit').onclick=()=>{zoom=1;resize()};
 $('save').onclick=async()=>{
  const content=await exportSheet();if(!content)return;
+ if(!confirm('Проверка SVG пройдена · '+W+' × '+H+' px · '+(new Blob([content]).size/1e6).toFixed(3)+' МБ. Скачать файл?'))return;
  let a=document.createElement('a');a.download=filename;a.href=URL.createObjectURL(blob(content));
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
  $('notice').textContent='SVG передан в загрузки · '+filename;$('notice').hidden=false;setTimeout(()=>$('notice').hidden=true,3500)
@@ -1957,6 +1959,7 @@ async function saveEPS(compact){
   content=vector13(content,{width:ew,height:eh,x:(ew-W*k)/2,y:(eh-H*k)/2,k})
  }
  const stem=filename.slice(0,-4)+(compact?'-compact':'');
+ if(!confirm('Исходный SVG проверен · '+(new Blob([content]).size/1e6).toFixed(3)+' МБ. Итоговый вес и растр EPS проверит Illustrator после записи. Скачать JSX?'))return;
  const strings=[];let packTick=performance.now();
  for(let pos=0;pos<content.length;){
   let next=Math.min(pos+5000,content.length);
@@ -2105,12 +2108,19 @@ function zipText20(entry,limit){
  })
 }
 async function local20(files){
+ let archiveKey='';
+ if(files.length===1&&/\.vsset$/i.test(files[0].name)){
+ if(files[0].size>limit20)throw Error('Слишком большой набор');
+ archiveKey='vsset:'+Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await files[0].arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+ const saved=await cached35(archiveKey),rec=saved&&imported20.get(saved);
+ if(rec){menus14(rec.id);areas14(rec.id);render();$('importStatus').textContent='Открыт проверенный набор из кэша · '+rec.rows.length;return}
+ }
  let entries=[],name=files.length===1?files[0].name.replace(/\.(svg|zip)$/i,''):'Мои SVG',total=0;
  const add=(size,item)=>{total+=size;if(total>limit20||entries.length>=1500)throw Error('Слишком большой набор');entries.push(item)};
  for(const f of files){
   if(f.size>limit20)throw Error('Файл слишком большой');
   if(/\.svg$/i.test(f.name)){add(f.size,{name:f.name.replace(/\.svg$/i,''),read:()=>f.text()});continue}
-  if(!/\.zip$/i.test(f.name))throw Error('Выбери SVG или ZIP с файлами SVG');
+  if(!/\.(zip|vsset)$/i.test(f.name))throw Error('Выбери SVG или ZIP с файлами SVG');
   const zip=await JSZip.loadAsync(f),manifest=zip.file('Sources.json');
   if(manifest&&manifest._data.uncompressedSize>4e6)throw Error('Слишком большой Sources.json');
   const data=manifest?JSON.parse(await zipText20(manifest,4e6)):null;
@@ -2121,7 +2131,7 @@ async function local20(files){
    add(entry._data.uncompressedSize,{...row,name:row.name||entry.name.split('/').pop().replace(/\.svg$/i,''),wrapped:!!data,read:()=>zipText20(entry,entry._data.uncompressedSize)})
   }
  }
- await activate20(name,entries)
+ await activate20(name,entries);if(archiveKey)await cached35(archiveKey,active20().id)
 }
 $('openImport').onclick=()=>$('importFile').click();
 $('importFile').onchange=async e=>{
@@ -2153,8 +2163,48 @@ function base14(f,s){
  if(types14[s])return m.parent===s&&m.kind==='region';
  return mine14.find(a=>a.id===s)?.codes.includes(k)
 }
+function rights35(source){
+ if(source?.parents?.length){const labels=source.parents.map(p=>rights35({license:p.license,licenseUrl:p.licenseUrl}));return labels.find(r=>r.level==='red')||labels.find(r=>r.level==='yellow')||labels[0]}
+ const l=(source?.license||'').toLowerCase(),url=source?.licenseUrl||'';
+ if(/\b(nc|nd)\b|noncommercial|non.commercial|no.deriv|all rights reserved|fair use|editorial only/.test(l+' '+url))return {level:'red',label:'🔴 Исключён'};
+ if(/\bcc0\b|public domain|общественное достояние/.test(l))return {level:'green',label:'🟢 CC0 / public domain'};
+ return {level:'yellow',label:'🟡 Проверить права'}
+}
+let rightsSet35=null;
+function showRights35(){
+ const set=active20(),host=$('rights35');if(!host||set===rightsSet35)return;rightsSet35=set;
+ host.replaceChildren();host.hidden=!set;if(!set)return;
+ const summary=document.createElement('summary');summary.textContent='Источники и лицензии · '+set.rows.length;host.append(summary);
+ for(let i=0;i<set.rows.length;i++){const p=document.createElement('p'),source=set.sources[i],r=rights35(source);p.textContent=r.label+' · '+set.rows[i][1]+' · '+(source?.license||'нет сведений');host.append(p)}
+ const note=document.createElement('p');note.textContent=notice35(set.name);host.prepend(note);summary.after(note)
+}
+function notice35(name){return (/iso[\s_-]*7010/i.test(name)?'ISO 7010 · ранее был отказ Zoonar. ':'')+'Для похожих вариантов проверь различия перед отправкой.'}
+function preflight35(source,icon=false){
+ const doc=new DOMParser().parseFromString(source,'image/svg+xml'),root=doc.documentElement,issues=[];
+ const box=(root.getAttribute('viewBox')||'').trim().split(/[ ,]+/).map(Number);
+ const mp=box[2]*box[3]/1e6;
+ if(box.length!==4||box[0]!==0||box[1]!==0||!Number.isFinite(mp)||mp<=0||!icon&&(mp<15||mp>65))issues.push('Артборд 0,0 · 15–65 Мп');
+ if(root.querySelector('parsererror,image,feImage,text,foreignObject,filter,mask,clipPath'))issues.push('Остались маски, растр, текст или фильтры');
+ if(root.querySelector('[stroke]:not([stroke="none"])'))issues.push('Остались обводки');
+ if(root.querySelector('linearGradient,radialGradient')&&!document.getElementById('gradient35')?.checked)issues.push('Для градиента включи «Непрозрачные градиенты»');
+ for(const n of root.querySelectorAll('[opacity],[fill-opacity],[stop-opacity],stop[style]')){
+  if(['opacity','fill-opacity','stop-opacity'].some(k=>Number(n.style?.getPropertyValue(k)||n.getAttribute(k)||1)!==1)){issues.push('Осталась прозрачность');break}
+ }
+ for(const n of root.querySelectorAll('metadata,desc'))n.remove();
+ for(const n of [...root.querySelectorAll('g,defs')].reverse())if(!n.children.length)n.remove();
+ for(const n of root.querySelectorAll('path')){
+  const cmds=svgpath(n.getAttribute('d')||'').abs().segments;
+  let open=false,needs=false;
+  for(const [op] of cmds){if(op==='M'&&open)needs=true;open=op!=='Z'}
+  if(needs||open){const out=[];let active=false;for(const c of cmds){if(c[0]==='M'&&active)out.push(['Z']);out.push(c);active=c[0]!=='Z'}if(active)out.push(['Z']);n.setAttribute('d',out.map(c=>c[0]+c.slice(1).join(' ')).join(''))}
+ }
+ const xml=new XMLSerializer().serializeToString(root),size=new Blob([xml]).size;
+ if(size>=45000000)issues.push('Файл '+(size/1e6).toFixed(2)+' МБ · предел 45 МБ');
+ if(issues.length)throw Error(issues.join(' · '));return xml
+}
+
 function select14(s,area=null,filters=true){
- if(imported20.has(s))return imported20.get(s).rows.filter(f=>!area||area.includes(f[2]));
+ if(imported20.has(s))return imported20.get(s).rows.filter((f,i)=>rights35(imported20.get(s).sources[i]).level!=='red'&&(!area||area.includes(f[2])));
  let rows=data.filter(f=>base14(f,s)&&(!area||area.includes(f[2]))&&(!filters||!$('nohist14').checked||meta14[f[0]].kind!=='history')&&(!filters||!$('nospecial14').checked||!meta14[f[0]].special));
  if(s==='unique'||filters&&$('dedup14').checked){
   const best=new Map(),rank=f=>({world:0,region:2,extra:3,org:4,history:5}[meta14[f[0]].kind]+f[3]);
@@ -2839,7 +2889,7 @@ async function convert13(source){
 async function prepare13(content,o,stem,signal){
  const m=measure13(o,checked9.bounds13);
  if(m.error)throw Error(m.error);
- const vector=vector13(content,m),files=[],notes=m.warnings;
+ const vector=o.profile==='adobe'?preflight35(vector13(content,m)):vector13(content,m),files=[],notes=m.warnings;
  let jsx=false;
  const add=(ext,data)=>{files.push([stem+'.'+ext,data]);const mb=data.size/1e6;
   if(['adobe','jpeg'].includes(o.profile)&&mb>45&&ext!=='png')notes.push(ext.toUpperCase()+' больше 45 МБ.');
@@ -2961,8 +3011,8 @@ $('run13').onclick=async()=>{
    await zip.add('Export.csv',csv12([['Файл','Байт','Ширина','Высота','Профиль','Замечания'],...pack.files.map(([n,d])=>[n,d.size,pack.m.width,pack.m.height,o.profile,pack.notes.join(' ')])]));
    file=stem+'.zip';body=zip.blob()
   }
-  const a=$('again13');lastDownload13=URL.createObjectURL(body);a.href=lastDownload13;a.download=file;a.hidden=false;a.click();
-  status13('Передано в загрузки · '+file+'\n'+pack.files.map(([n,d])=>n.split('.').pop().toUpperCase()+' '+(d.size/1e6).toFixed(2)+' МБ').join(' · ')+'\n'+pack.notes.join(' '))
+  const a=$('again13');lastDownload13=URL.createObjectURL(body);a.href=lastDownload13;a.download=file;a.hidden=false;a.textContent='Скачать '+file;
+  status13('Готово к скачиванию · '+file+'\n'+pack.files.map(([n,d])=>n.split('.').pop().toUpperCase()+' '+(d.size/1e6).toFixed(2)+' МБ').join(' · ')+'\n'+pack.notes.join(' '))
  }catch(e){status13('Не удалось сохранить комплект. '+e.message)}
  finally{busyStock13(false);update13()}
 };
@@ -3284,7 +3334,7 @@ async function singleArt31(el,index,o,meta,source){
  const bg=!icons&&o.bg?'<rect width="'+W+'" height="'+H+'" fill="'+o.bg+'"/>':'';
  const place=body=>svg(W,H,bg+'<g transform="translate('+((W-(x0+x1)*scale)/2)+' '+((H-(y0+y1)*scale)/2)+') scale('+scale+')">'+body+'</g>');
  const metadata='<metadata>'+esc(JSON.stringify({title:meta.title,keywords:meta.words,category:meta.category,source}))+'</metadata>';
- const xml=organizeLayers30(place(art),[el]).replace(/<\/svg>$/,()=>metadata+'</svg>');
+ const xml=preflight35(organizeLayers30(place(art),[el]),icons);
  const reference=await sample31(place(verifiedArt),W,H),output=await sample31(xml,W,H);
  let changed=0;
  for(let i=0;i<output.data.length;i+=4){
@@ -3380,7 +3430,7 @@ async function singleArt31(el,index,o,meta,source){
      const central=part.index[0].slice();new DataView(central.buffer,central.byteOffset).setUint32(42,zip.offset,true);
      zip.local.push(...part.local);zip.index.push(central,part.index[1]);zip.offset+=part.offset;zip.entries++
     }
-    download26(r.tag+'.zip',zip.blob())
+    const archive=zip.blob();if(confirm('Готово объектов: '+done.length+' · ошибок: '+failed.length+' · ZIP '+(archive.size/1e6).toFixed(3)+' МБ. Скачать?'))download26(r.tag+'.zip',archive)
    }
    status('Сохранено: '+done.length+' · Осталось: '+failed.length+(eps?' · Для EPS открой Convert-EPS10.jsx в Illustrator.':''));
    $('retry31').hidden=!failed.length
@@ -3406,7 +3456,7 @@ async function iconPack27(entries,status){
  const meta=metadata26(entries,true),stem=stem26(meta.title);
  const src=active20()?.sources,byCode=src?new Map(active20().rows.map((r,i)=>[r[0],src[i]])):null;
  const sources=byCode?'<metadata>'+esc(JSON.stringify(entries.map(e=>byCode.get(e.f[0]))))+'</metadata>':'';
- const zip=new Zip12();await zip.add(stem+'.svg',organizeLayers30(svg(w,h,sources+parts.join('\n')),entries));await zip.add('AdobeStock.csv',csv26([record26(stem+'.svg',meta)]));
+ const zip=new Zip12();await zip.add(stem+'.svg',preflight35(organizeLayers30(svg(w,h,sources+parts.join('\n')),entries),true));await zip.add('AdobeStock.csv',csv26([record26(stem+'.svg',meta)]));
  return {zip,name:stem+'.zip',strokeNames,review:meta.review}
 }
 ;(()=>{
@@ -3436,5 +3486,23 @@ async function iconPack27(entries,status){
   }catch(e){status(e.message)}finally{busy=false;for(const n of dlg.querySelectorAll('button,select'))n.disabled=false}
  }
 })();
+
+function source35(row){
+ const set=active20();return set?.sources[set.rows.indexOf(row)]||{name:row[1],license:'',author:'',page:''}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const rights=document.createElement('details');rights.id='rights35';rights.hidden=true;$('importStatus').after(rights);showRights35();
+ const label=document.createElement('label');label.innerHTML='<input type="checkbox" id="gradient35"> Непрозрачные градиенты';$('clean').closest('section').append(label);
+ const btn=document.createElement('button');btn.textContent='Сохранить набор .vsset';$('openImport').after(btn);
+ btn.onclick=async()=>{try{
+ if(!await finishPreview())return;const zip=new Zip12(),files=[];
+ for(const [i,{f}] of items.entries()){
+ const path='SVG/'+String(i+1).padStart(4,'0')+'.svg';
+ await zip.add(path,'<svg xmlns="'+svgNS+'" xmlns:xlink="'+xlinkNS+'" viewBox="'+f.slice(4,8).join(' ')+'">'+f[9]+'</svg>');
+ files.push({...source35(f),path,name:f[1],code:f[13]||f[0]})
+ }
+ await zip.add('Sources.json',JSON.stringify({category:active20()?.name||'Vector Studio',files}));download26('Collection.vsset',zip.blob())
+ }catch(e){msg(e.message)}};
+});
 
 new ResizeObserver(resize).observe($('stage'));menus14();init14().then(()=>{render();if(live)restoreMasks135()});

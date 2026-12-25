@@ -100,7 +100,7 @@
   }
   rows=[...found.values()];category=sources.map(s=>s.name).join(' + ');
   el('wmSort').value=rows.some(r=>r.card)?'cards':sources.length>1?'source':'name';sort33();filters33();selected.clear();grid();
-  status('Источников: '+sources.length+' · уникальных SVG: '+rows.length)
+  status('Источников: '+sources.length+' · уникальных SVG: '+rows.length+' · '+notice35(category))
  }
  const visible=()=>rows.filter(r=>(!el('wmGroup').value||group33(r)===el('wmGroup').value)&&(r.name+' '+r.code+' '+r.license+' '+(r.card?.kind||'')).toLowerCase().includes(el('wmFind').value.toLowerCase().trim()));
  function count(){el('wmCount').textContent='Выбрано '+selected.size+' из '+rows.length;el('wmUse').disabled=el('wmSave').disabled=!!controller||!selected.size}
@@ -111,7 +111,7 @@
    box.type='checkbox';box.checked=selected.has(r.id);
    box.onchange=()=>{if(box.checked)selected.add(r.id);else selected.delete(r.id);count()};
    img.loading='lazy';img.src=r.thumb||r.url;img.alt='';
-   caption.textContent=[r.card?.deck,r.card?.kind,r.code,r.license].filter(Boolean).join(' · ');
+   caption.textContent=[r.card?.deck,r.card?.kind,r.code,rights35(r).label,r.license].filter(Boolean).join(' · ');
    card.append(box,img,document.createTextNode(r.name),caption);fragment.append(card)
   }
   el('wmGrid').replaceChildren(fragment);count()
