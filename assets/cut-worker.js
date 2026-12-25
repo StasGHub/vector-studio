@@ -1,7 +1,7 @@
-importScripts('pathkit.js?v=35s5-afa59a899c');
+importScripts('pathkit.js?v=35s6-afa59a899c');
 const xlinkNS='http://www.w3.org/1999/xlink', pigment=new OffscreenCanvas(1,1).getContext('2d'),pause22=()=>Promise.resolve();
 let kit;
-const getKit=()=>kit??=fetch('pathkit.wasm?v=35s5-afa59a899c').then(r=>r.arrayBuffer()).then(wasmBinary=>PathKitInit({wasmBinary}));
+const getKit=()=>kit??=fetch('pathkit.wasm?v=35s6-afa59a899c').then(r=>r.arrayBuffer()).then(wasmBinary=>PathKitInit({wasmBinary}));
 function validColor(s){pigment.fillStyle='#010203';pigment.fillStyle=s;const a=pigment.fillStyle;pigment.fillStyle='#040506';pigment.fillStyle=s;return a===pigment.fillStyle}
 const escapeXML=s=>String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 class VNode{
