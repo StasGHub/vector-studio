@@ -1,0 +1,35 @@
+name: Build staged Vector Studio preview
+on:
+  push:
+    branches: ['build-v35-stock-preview-*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Build seven independently usable snapshots
+        shell: bash
+        run: |
+          set -eu
+          source_commit=9427f2bdb6424f7f90f3ffb6475be977b1481dda
+          git show "$source_commit:index.html" > "$RUNNER_TEMP/base.html"
+          git worktree add --detach "$RUNNER_TEMP/release" "$source_commit"
+          cd "$RUNNER_TEMP/release"
+          git config user.name "Vector Studio build"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          stages=(runtime imports layouts metadata geometry effects friendship)
+          for n in 0 1 2 3 4 5 6; do
+            python3 "$GITHUB_WORKSPACE/build.py" "$RUNNER_TEMP/base.html" "$PWD" "$n"
+            node --check assets/studio0.js
+            node --check assets/studio1.js
+            node --check assets/cut-worker.js
+            node --check assets/paint-worker.mjs
+            git add index.html assets
+            git commit -m "Preview stage $n - ${stages[n]}"
+            git branch "v35-stock-stage-$n" HEAD
+          done
+          git push --atomic origin $(for n in 0 1 2 3 4 5 6; do echo "v35-stock-stage-$n"; done)

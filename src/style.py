@@ -1,0 +1,11 @@
+change("return (board.bg?", "return sheetDecor35()+(board.bg?")
+# Pattern needs to be above the background, before the composition.
+change("return sheetDecor35()+(board.bg?", "return (board.bg?")
+change("fill=\"'+board.bg+'\"/>':'')+'<g id=\"Composition", "fill=\"'+board.bg+'\"/>':'')+sheetDecor35()+'<g id=\"Composition")
+change("const [top,right,bottom,left]=separate?", "let [top,right,bottom,left]=separate?")
+change("const [width,height]=exact?", "if($('header35')?.value&&$('header35').value!=='off')top+=150;\n const [width,height]=exact?")
+change("const fonts=!!active20()", "const fonts=!!$('header35')&&$('header35').value!=='off'||!!active20()")
+change("new ResizeObserver(resize)",part('style.js')+'\nnew ResizeObserver(resize)')
+change("const n=$(id);if(n.type", "const n=$(id);if(n.type")
+change("if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('Неверный стиль');for", "if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error('Неверный стиль');const allowed=styleState35();for")
+change("Object.hasOwn(styleState35(),id)", "Object.hasOwn(allowed,id)")
