@@ -1,4 +1,4 @@
-import {DOMParser,Element} from './xml.mjs?v=35s3';
+import {DOMParser,Element} from './xml.mjs?v=35s4';
 const svgNS='http://www.w3.org/2000/svg',xlinkNS='http://www.w3.org/1999/xlink';
 const svg=(w,h,body)=>'<svg xmlns="'+svgNS+'" xmlns:xlink="'+xlinkNS+'" width="'+w+'" height="'+h+'">'+body+'</svg>';
 class XMLSerializer{serializeToString(n){return n.toString()}}
@@ -39,6 +39,8 @@ function deformation({type,power,reverse}){
    case 'perspective':{const z=1+.86*q*x;X=x*(1+.86*q)/z;Y=.5+(v-.5)/z;break}
    case 'fold':{const f=x<1/3?3*x:x<2/3?2-3*x:3*x-2;Y+=q*.245*(f-y);X+=q*.058*(f-x);break}
    case 'ribbon':X+=q*(.11*(y-x)+.028*sin(tau*x));Y+=q*(.198*sin(tau*x+.1)-.42*(y-.5));break;
+   case 'bulge':case 'pinch':{const s=(type==='bulge'?1:-1)*q*.26*sin(pi*x)*sin(pi*y);X+=(x-.5)*s;Y+=(y-.5)*s;break}
+   case 'arc':Y+=q*.28*(1-sin(pi*x)-y);break;
    case 'iso':X+=q*(.34*(y-x));Y+=q*(.5*(1-x-y));break;
   }
   return [reverse?1-X:X,Y];
