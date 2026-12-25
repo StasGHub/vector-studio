@@ -34,7 +34,7 @@ const data=catalog35.map(entry=>entry[0]), baseLetters=Object.fromEntries(catalo
 const chunkById35=new Map(catalog35.map(([row,,chunk])=>[row[0],chunk]));
 const assets35=new Map(), readyChunks35=new Set(), baseHeadings={},atlas11={};
 let loading35, loadingKey35;
-const asset35=name=>'assets/'+name+'?v=35s4-afa59a899c';
+const asset35=name=>'assets/'+name+'?v=35s5-afa59a899c';
 function once35(key,run){
  if(!assets35.has(key))assets35.set(key,Promise.resolve().then(run).catch(e=>{assets35.delete(key);throw e}));
  return assets35.get(key)
@@ -478,7 +478,7 @@ async function difference(el,result,size=440){
 let cleaning=false;
 // Materialize all visible paint in object coordinates, before laying objects on a sheet.
 const visualFlags35=new Map(),cuts35=new Map();let worker35,seq35=0;
-const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s4-afa59a899c',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
+const db35=new Promise(resolve=>{const r=indexedDB.open('vector-studio-cuts-35s5-afa59a899c',1);r.onupgradeneeded=()=>r.result.createObjectStore('paths');r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null)});
 async function cached35(key,value){
  try{const db=await db35;if(!db)return;return await new Promise((resolve,reject)=>{const tx=db.transaction('paths',value===undefined?'readonly':'readwrite'),s=tx.objectStore('paths'),r=value===undefined?s.get(key):s.put(value,key);tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(tx.error)})}catch{}
 }
@@ -780,7 +780,7 @@ function paintFlags(style){
  const frag=document.createDocumentFragment(),pending=[];
  const status=$('paintStatus');
  for(const el of items){
-  const {f,x,y,w,h,mode}=el,im=new Image(),key=f[0],id=[JSON.stringify(overrides35.get(key)||{}),$('align35')?.value,shape23(key),w,h,mode,style,el.box,state].join('_');
+  const {f,x,y,w,h,mode}=el,im=new Image(),key=f[0],id=[JSON.stringify(effectOptions35(key)),JSON.stringify(overrides35.get(key)||{}),$('align35')?.value,shape23(key),w,h,mode,style,el.box,state].join('_');
   const prev=urls.get(key);
   im.alt=im.title=f[1]+' · '+letters[key][4][2];
   Object.assign(im.style,{left:(canvas11.x+x*canvas11.k)/W*100+'%',top:(canvas11.y+y*canvas11.k)/H*100+'%',width:w*canvas11.k/W*100+'%',height:el.box*canvas11.k/H*100+'%'});
@@ -821,6 +821,7 @@ function paintFlags(style){
      ready=wrap135(ready,key,el.brush)
     }
     if(drawing.power)ready=await paintJob35(ready,w,h,key,null,false,drawing);
+    const custom=effectOptions35(key);if(custom.wear||custom.medium||custom.bottom||Object.keys(custom.colorRules||{}).length)ready=await cutObject34({...el,ready},custom);
     if(/<(?:linearGradient|radialGradient)\b|(?:fill-opacity|stroke-opacity|opacity)=["'](?:0?\.\d+)/.test(ready)){
      ready=await cutObject34({...el,ready},{prepare:true});
     }
@@ -1628,13 +1629,13 @@ function neonArt29(art,w,h,o,id){
    clip.append(shape);defs.append(clip);glow.setAttribute('clip-path','url(#'+key+')')
   }
   const radius=tube/scale,spread=halo/scale;
-  const layers=[[radius+spread*2,.14],[radius+spread*1.15,.32],[radius+spread*.5,.62],[radius,1],[radius*.37,1]];
+  const layers=Array.from({length:7},(_,i)=>[radius+spread*2*(1-i/6),.10+.90*(i/6)**1.45]).concat([[radius*.37,1]]);
   for(const [i,[width,amount]] of layers.entries()){
-   if(!halo&&i<3)continue;
-   const path=curve(),target=i===4?core:tint;
+   if(!halo&&i<6)continue;
+   const path=curve(),target=i===7?core:tint;
    path.setAttribute('fill','none');
    path.setAttribute('stroke',hex(mix(dark,target,amount*o.power)));
-   path.setAttribute('stroke-width',String(line?Math.min(2*width,(parseFloat(state.width)||1)*(1-i*.18)):2*width));
+   path.setAttribute('stroke-width',String(line?Math.min(2*width,(parseFloat(state.width)||1)*(1-i*.11)):2*width));
    path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap',attr('stroke-linecap','round'));
    glow.append(path)
   }
@@ -2180,7 +2181,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  const dlg=$('shapes23'),bar=dlg.querySelector('[data-apply]').parentNode,fx=document.createElement('select'),power=document.createElement('input'),stick=document.createElement('input');
  fx.add(new Option('Общая деформация',''));for(const [v,t] of effects)fx.add(new Option(t,v));power.type='number';power.min=0;power.max=100;power.value=70;stick.type='checkbox';
  const button=document.createElement('button');button.textContent='Применить эффекты к отмеченным';const label=document.createElement('label');label.append(stick,' Наклейка по силуэту');
- bar.after(label,fx,power,button);button.onclick=()=>{const rows=select14(set14.value);for(const n of dlg.querySelectorAll('.grid label'))if(n.querySelector('input')?.checked){const text=n.querySelector('span')?.textContent,f=rows.find(f=>text===f[1]||text?.startsWith(f[1]+' ·'));if(f)overrides35.set(f[0],{type:fx.value,power:Math.min(100,Math.max(0,+power.value)),sticker:stick.checked})}render()}
+ bar.after(label,fx,power,button);button.onclick=()=>{const rows=select14(set14.value);for(const n of dlg.querySelectorAll('.grid label'))if(n.querySelector('input')?.checked){const f=rows.find(f=>f[0]===n.querySelector('input').dataset.object);if(f)overrides35.set(f[0],{type:fx.value,power:Math.min(100,Math.max(0,+power.value)),sticker:stick.checked})}render()}
 });
 
 async function activate20(name,entries,signal){
@@ -3203,7 +3204,7 @@ function ratio23(f,ratio){
   visible=rows.filter(f=>[f[1],f[13]||f[0]].join(' ').toLocaleLowerCase().includes(filter));
   for(const f of visible){
    const [code,name,,,x,y,w,h,,art]=f,label=document.createElement('label'),check=document.createElement('input'),im=new Image(),caption=document.createElement('span'),shape=document.createElement('small');
-   check.type='checkbox';check.checked=picked.has(code);check.onchange=()=>{if(check.checked)picked.add(code);else picked.delete(code);status()};
+   check.type='checkbox';check.dataset.object=code;check.checked=picked.has(code);check.onchange=()=>{if(check.checked)picked.add(code);else picked.delete(code);status()};
    if(!images.has(code))images.set(code,URL.createObjectURL(blob('<svg xmlns="'+svgNS+'" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="'+[x,y,w,h].join(' ')+'">'+art+'</svg>')));
    im.loading='lazy';im.src=images.get(code);im.alt='';caption.textContent=name;shape.textContent=shapes.find(s=>s[0]===assigned23(code))?.[1]||'Общая форма';
    caption.append(shape);label.append(check,im,caption);frag.append(label)
@@ -3676,6 +3677,39 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('delStyle35').onclick=()=>{delete styles[$('presets35').value];settingsStorage35.setItem('styles35',JSON.stringify(styles));refresh()};
  $('outStyle35').onclick=()=>download26('Style.json',new Blob([JSON.stringify(styleState35(),null,2)]));
  $('inStyle35').onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{try{applyStyle35(JSON.parse(await f.files[0].text()))}catch(e){alert(e.message)}};f.click()}
+});
+
+const perEffect35=new Map();
+function effectOptions35(code){
+ return perEffect35.get(code)||{wear:$('wear35')?.value||'',medium:$('medium35')?.value||'',strength:Number($('strength35')?.value||2),layers:$('layers35')?.value||'all',bottom:$('bottom35')?.value||''}
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const group=document.createElement('fieldset');group.innerHTML='<legend>Векторные потёртости и штрих</legend>';
+ $('drawPanel').append(group);
+ function select(id,label,opts){const l=document.createElement('label'),s=document.createElement('select');s.id=id;l.append(label,' ',s);group.append(l);for(const [k,t] of opts)s.add(new Option(t,k));return s}
+ const media=[['','Без штриха'],['pencil','Карандаш'],['chalk','Мелок'],['paint','Краска']];
+ select('wear35','Текстура',[['','Без потёртости'],['cracks','Трещины'],['scratches','Царапины'],['edges','Стёртые края'],['dust','Пыль'],['chips','Сколы'],['peeling','Облупившаяся краска'],['worn','Общий износ']]);
+ select('strength35','Сила',[[1,'Лёгкая'],[2,'Средняя'],[3,'Сильная']]).value='2';
+ select('medium35','Штрих',media);select('bottom35','Нижний цвет',media);
+ select('layers35','Слои',[['all','По всей работе'],['top','Только верхний цвет'],['each','Отдельно по цветам']]);
+ const pick=select('effectItem35','Объект',[['','Выбери объект']]);
+ pick.onfocus=()=>{const value=pick.value;pick.replaceChildren(new Option('Выбери объект',''),...items.map(e=>new Option(e.f[1],e.f[0])));pick.value=value};
+ for(const [title,clear] of [['Запомнить для объекта',false],['Вернуть общие настройки',true]]){const b=document.createElement('button');b.textContent=title;b.onclick=()=>{if(!pick.value)return;clear?perEffect35.delete(pick.value):perEffect35.set(pick.value,{...effectOptions35('')});render()};group.append(b)}
+});
+document.addEventListener('DOMContentLoaded',()=>{
+ const host=$('layers35').closest('fieldset'),label=document.createElement('label'),palette=document.createElement('select'),btn=document.createElement('button'),remove=document.createElement('button');
+ palette.id='layerColor35';label.append('Цвет слоя ',palette);btn.textContent='Применить к цвету';remove.textContent='Сбросить цвет';host.append(label,btn,remove);
+ const colors=new Map();function refresh(){
+ const el=items.find(e=>e.f[0]===$('effectItem35').value);if(!el)return;
+ const source=el.f[9];let list=colors.get(source);if(!list){
+ const doc=new DOMParser().parseFromString(svg(el.w,el.h,source),'image/svg+xml'),set=new Set(['#000000']);
+ for(const n of doc.querySelectorAll('[fill],[stroke],[style]'))for(const k of ['fill','stroke']){const c=n.style?.getPropertyValue(k)||n.getAttribute(k);if(c&&CSS.supports('color',c)){pigment.fillStyle=c;if(/^#[a-f0-9]{6}$/i.test(pigment.fillStyle))set.add(pigment.fillStyle)}}
+ list=[...set];if(colors.size>12)colors.clear();colors.set(source,list)}
+ palette.replaceChildren(...list.map(c=>new Option(c,c)));palette.style.borderColor=palette.value
+ }
+ palette.onfocus=refresh;palette.onchange=()=>palette.style.borderColor=palette.value;$('effectItem35').addEventListener('change',refresh);
+ btn.onclick=()=>{const code=$('effectItem35').value;if(!code||!palette.value)return;const saved=effectOptions35(code),colorRules={...saved.colorRules,[palette.value]:{medium:$('medium35').value,wear:$('wear35').value,strength:+$('strength35').value}};perEffect35.set(code,{...saved,layers:'each',colorRules});render()};
+ remove.onclick=()=>{const code=$('effectItem35').value,saved=perEffect35.get(code);if(saved?.colorRules)delete saved.colorRules[palette.value];render()}
 });
 
 new ResizeObserver(resize).observe($('stage'));menus14();init14().then(()=>{render();if(live)restoreMasks135()});
